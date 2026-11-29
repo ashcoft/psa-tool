@@ -10,6 +10,10 @@ on:
     paths-ignore:
       - 'psat-converted/**'
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   test:
     name: Run Tests
@@ -46,8 +50,7 @@ jobs:
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
         if: matrix.node-version == '24.x'
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: true
           files: ./coverage/coverage-final.json
           flags: unittests
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
