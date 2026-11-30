@@ -10,10 +10,15 @@ on:
     paths-ignore:
       - 'psat-converted/**'
 
+permissions:
+  contents: read
+
 jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     strategy:
       matrix:
@@ -42,12 +47,56 @@ jobs:
         run: npm run test:coverage
         if: matrix.node-version == '24.x'
 
+      - name: Upload coverage artifact
+        if: matrix.node-version == '24.x'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage/coverage-final.json
+          if-no-files-found: error
+          retention-days: 7
+
+  codecov:
+    name: Upload coverage
+    needs: test
+    # OIDC is not issued to fork pull requests, and repository code must never hold
+    # the token: only trusted branches reach this job, and it runs no project code.
+    if: >-
+      github.event_name == 'push' ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      # Git context for the uploader (head SHA, branch, tracked paths). The checkout is
+      # inert here: this job runs no project code and keeps no credentials.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Download coverage artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: coverage
+          path: coverage
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
-        if: matrix.node-version == '24.x'
+        # Also covers an OIDC token request failure, which fail_ci_if_error cannot.
+        continue-on-error: true
         with:
-          token: ${{ secrets.CODECOV_TOKEN }}
+          use_oidc: true
           files: ./coverage/coverage-final.json
           flags: unittests
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+          # OIDC authentication works (the uploader receives a token). Codecov still
+          # answers "Repository not found" until the GitHub App is installed and the
+          # repository is activated, so keep the upload non-blocking. Flip to true once
+          # https://app.codecov.io/github/ashcoft/psa-tool reports the repository, and
+          # remove continue-on-error at the same time so the check turns red on failure.
+          # The step is isolated in this job, so a hard failure would not touch the tests.
+          fail_ci_if_error: false
