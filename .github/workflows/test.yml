@@ -83,4 +83,9 @@ jobs:
           use_oidc: true
           files: ./coverage/coverage-final.json
           flags: unittests
-          fail_ci_if_error: true
+          # OIDC authentication works (the uploader receives a token). Codecov still
+          # answers "Repository not found" until the GitHub App is installed and the
+          # repository is activated, so keep the upload non-blocking. Flip to true once
+          # https://app.codecov.io/github/ashcoft/psa-tool reports the repository; the
+          # step is isolated in this job, so a hard failure would not touch the tests.
+          fail_ci_if_error: false
