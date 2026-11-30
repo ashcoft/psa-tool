@@ -71,6 +71,14 @@ jobs:
       id-token: write
 
     steps:
+      # Git context for the uploader (head SHA, branch, tracked paths). The checkout is
+      # inert here: this job runs no project code and keeps no credentials.
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
       - name: Download coverage artifact
         uses: actions/download-artifact@v7
         with:
