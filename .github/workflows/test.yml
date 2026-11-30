@@ -87,6 +87,8 @@ jobs:
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+        # Also covers an OIDC token request failure, which fail_ci_if_error cannot.
+        continue-on-error: true
         with:
           use_oidc: true
           files: ./coverage/coverage-final.json
@@ -94,6 +96,7 @@ jobs:
           # OIDC authentication works (the uploader receives a token). Codecov still
           # answers "Repository not found" until the GitHub App is installed and the
           # repository is activated, so keep the upload non-blocking. Flip to true once
-          # https://app.codecov.io/github/ashcoft/psa-tool reports the repository; the
-          # step is isolated in this job, so a hard failure would not touch the tests.
+          # https://app.codecov.io/github/ashcoft/psa-tool reports the repository, and
+          # remove continue-on-error at the same time so the check turns red on failure.
+          # The step is isolated in this job, so a hard failure would not touch the tests.
           fail_ci_if_error: false
