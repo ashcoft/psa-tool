@@ -29,7 +29,7 @@ npm run build
 BASE_URL=http://localhost:3000 npx playwright test
 ```
 
-For the optional server tier in `services/api` (Python 3.13):
+For the optional server tier in `services/api` (Python 3.14):
 
 ```bash
 cd services/api

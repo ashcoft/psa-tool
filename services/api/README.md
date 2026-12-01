@@ -114,7 +114,7 @@ python -m ruff check .
 ```
 
 `requirements.txt` pins the direct dependencies. `requirements.lock` and
-`requirements-dev.lock` are hash-pinned full resolutions (pip-compile) for Linux and CPython 3.13;
+`requirements-dev.lock` are hash-pinned full resolutions (pip-compile) for Linux and CPython 3.14;
 the image installs the runtime lock and CI installs the dev lock, both with
 `--require-hashes --only-binary :all:`. Windows developers should install `requirements-dev.txt`,
 because the lock includes `uvloop`, which has no Windows wheel. The workflow
