@@ -1,5 +1,5 @@
 # Production container for the PSA server tier (FastAPI + pandapower).
-FROM python:3.13-slim AS base
+FROM python:3.15-slim AS base
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
