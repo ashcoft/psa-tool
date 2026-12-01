@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.9.1](https://github.com/ashcoft/psa-tool/compare/v1.9.0...v1.9.1) (2026-12-01)
+
+### Bug Fixes
+
+* **deps:** target Python 3.14 and restore the numpy pin ([f7cf53d](https://github.com/ashcoft/psa-tool/commit/f7cf53dc9dd5aa4db079ea911b1fb275a8eae172))
+
 # [1.9.0](https://github.com/ashcoft/psa-tool/compare/v1.8.1...v1.9.0) (2026-11-27)
 
 ### Bug Fixes
