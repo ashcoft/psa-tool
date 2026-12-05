@@ -19,7 +19,7 @@ services:
   # Server mode is opt-in: `docker compose --profile server up`.
   # The static export and the offline workbench never start these services.
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     profiles: ["server"]
     environment:
       POSTGRES_USER: psa
