@@ -1,0 +1,16 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "packageRules": [
+    {
+      "description": "typescript-eslint does not support TypeScript 7 yet: it declares typescript >=4.8.4 <6.1.0, and eslint-config-next depends on it, so a TS 7 bump fails `npm run lint` (see #294). Remove this rule when typescript-eslint accepts 7.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    },
+    {
+      "description": "pandapower 3.5.6 requires numpy<2.5, and numpy<2.5 has no cp315 wheels, so Python 3.15 cannot install the locked dependencies (see #279, #298). Remove this rule when pandapower allows numpy 2.5.",
+      "matchPackageNames": ["python"],
+      "allowedVersions": "<3.15"
+    }
+  ]
+}
