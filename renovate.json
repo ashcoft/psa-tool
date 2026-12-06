@@ -1,0 +1,11 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "packageRules": [
+    {
+      "description": "typescript-eslint does not support TypeScript 7 yet: it declares typescript >=4.8.4 <6.1.0, and eslint-config-next depends on it, so a TS 7 bump fails `npm run lint` (see #294). Remove this rule when typescript-eslint accepts 7.",
+      "matchPackageNames": ["typescript"],
+      "allowedVersions": "<7"
+    }
+  ]
+}
