@@ -55,7 +55,7 @@
     "jsdom": "^31.0.0",
     "semantic-release": "^26.0.0",
     "tailwindcss": "^4.0.0",
-    "typescript": "^6.0.3",
+    "typescript": "^7.0.0",
     "vitest": "^5.0.0"
   }
 }
