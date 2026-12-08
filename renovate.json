@@ -6,6 +6,11 @@
       "matchPackageNames": ["python"],
       "matchUpdateTypes": ["minor", "major"],
       "enabled": false
+    },
+    {
+      "description": "Hold numpy below 2.5: pandapower 3.5.6 declares numpy<2.5, so requirements.txt cannot resolve on 2.5.x. Drop this rule when pandapower allows it.",
+      "matchPackageNames": ["numpy"],
+      "allowedVersions": "<2.5"
     }
   ]
 }
