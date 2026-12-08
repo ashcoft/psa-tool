@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.9.2](https://github.com/ashcoft/psa-tool/compare/v1.9.1...v1.9.2) (2026-12-08)
+
+### Bug Fixes
+
+* **api:** pin numpy to 2.4.x and hold Python at 3.14 ([8ad24c1](https://github.com/ashcoft/psa-tool/commit/8ad24c1904a0eaeda95225f522833bb47115b973)), closes [#301](https://github.com/ashcoft/psa-tool/issues/301)
+
 ## [1.9.1](https://github.com/ashcoft/psa-tool/compare/v1.9.0...v1.9.1) (2026-12-01)
 
 ### Bug Fixes
