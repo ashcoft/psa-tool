@@ -1,0 +1,10 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "packageRules": [
+    {
+      "description": "pandapower 3.5.6 requires numpy<2.5 and pandas~=2.3; neither has CPython 3.15 wheels, so the API tier stays on 3.14 until pandapower allows numpy>=2.5",
+      "matchPackageNames": ["python"],
+      "allowedVersions": "<3.15"
+    }
+  ]
+}
