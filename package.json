@@ -1,6 +1,6 @@
 {
   "name": "psa-tool",
-  "version": "1.9.3",
+  "version": "1.9.4",
   "description": "Power System Analysis Tool (PSA)",
   "scripts": {
     "dev": "next dev",

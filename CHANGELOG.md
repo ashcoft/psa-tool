@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.9.4](https://github.com/ashcoft/psa-tool/compare/v1.9.3...v1.9.4) (2026-12-12)
+
+### Bug Fixes
+
+* **deps:** patch cross-spawn, glob and websocket-driver CVEs ([#334](https://github.com/ashcoft/psa-tool/issues/334)) ([52b42ab](https://github.com/ashcoft/psa-tool/commit/52b42ab1687aead21555c5e7cb37302eeb935504))
+
 ## [1.9.3](https://github.com/ashcoft/psa-tool/compare/v1.9.2...v1.9.3) (2026-12-08)
 
 ### Bug Fixes
