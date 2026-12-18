@@ -8,6 +8,10 @@ import {
   normalizeRouting,
   orthogonalPath,
   straightPath,
+  insertWaypoint,
+  nearestSegment,
+  removeWaypoint,
+  RESET_ROUTING,
 } from './routing';
 import { normalizeSystem } from './project';
 import type { Bus } from '@/types';
@@ -202,5 +206,38 @@ describe('project migration', () => {
     expect(system.lines[0].routingMode).toBe('orthogonal');
     expect(system.lines[0].waypoints).toEqual([{ x: 2, y: 3 }]);
     expect(system.lines[0].fromAnchor).toBe(0.25);
+  });
+});
+
+describe('vertex editing helpers', () => {
+  it('finds the nearest segment and projects onto it', () => {
+    const hit = nearestSegment([{ x: 0, y: 0 }, { x: 10, y: 0 }], { x: 4, y: 3 });
+    expect(hit?.index).toBe(0);
+    expect(hit?.distance).toBeCloseTo(3);
+    expect(hit?.project).toEqual({ x: 4, y: 0 });
+    expect(nearestSegment([{ x: 0, y: 0 }], { x: 1, y: 1 })).toBeNull();
+  });
+
+  it('inserts a bend in path order', () => {
+    const existing = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }];
+    expect(insertWaypoint(existing, { x: 15, y: 0 })).toEqual([
+      { x: 0, y: 0 }, { x: 10, y: 0 }, { x: 15, y: 0 }, { x: 20, y: 0 },
+    ]);
+    expect(insertWaypoint([], { x: 3, y: 4 })).toEqual([{ x: 3, y: 4 }]);
+  });
+
+  it('removes a bend by index and ignores out-of-range', () => {
+    const bends = [{ x: 1, y: 1 }, { x: 2, y: 2 }];
+    expect(removeWaypoint(bends, 0)).toEqual([{ x: 2, y: 2 }]);
+    expect(removeWaypoint(bends, 9)).toBe(bends);
+  });
+
+  it('reset returns the default routing', () => {
+    expect(RESET_ROUTING).toEqual({
+      routingMode: 'orthogonal',
+      waypoints: [],
+      fromAnchor: 0.5,
+      toAnchor: 0.5,
+    });
   });
 });
