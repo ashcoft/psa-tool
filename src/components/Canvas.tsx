@@ -9,8 +9,9 @@ import {
   useRef,
   useState,
 } from 'react';
-import { IECSymbolType, PowerFlowResult, PowerSystem } from '@/types';
+import { IECSymbolType, Line, PowerFlowResult, PowerSystem, Transformer } from '@/types';
 import type { FaultStudyResult } from '@/lib/fault';
+import { anchorPoint, buildBranchRoute, orthogonalPath } from '@/lib/routing';
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
@@ -576,19 +577,26 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     };
 
     const drawBranch = (
-      id: string,
-      fromId: string,
-      toId: string,
+      branch: Line | Transformer,
       kind: 'line' | 'transformer',
       symbol?: IECSymbolType
     ) => {
-      const from = busById.get(fromId);
-      const to = busById.get(toId);
+      const id = branch.id;
+      const from = busById.get(branch.fromBus);
+      const to = busById.get(branch.toBus);
       if (!from || !to) return;
-      const x1 = from.x * GRID_UNIT;
-      const y1 = from.y * GRID_UNIT;
-      const x2 = to.x * GRID_UNIT;
-      const y2 = to.y * GRID_UNIT;
+      const routed = buildBranchRoute(system, branch);
+      const pts = (routed.length >= 2 ? routed : [from, to]).map(point => ({
+        x: point.x * GRID_UNIT,
+        y: point.y * GRID_UNIT,
+      }));
+      const midIndex = Math.max(0, Math.floor((pts.length - 1) / 2));
+      const midA = pts[midIndex];
+      const midB = pts[midIndex + 1] ?? midA;
+      const x1 = midA.x;
+      const y1 = midA.y;
+      const x2 = midB.x;
+      const y2 = midB.y;
       const isSelected = selected(kind, id);
       const isHovered = hover.type === kind && hover.id === id;
       const result = branchResults.get(`${kind}:${id}`);
@@ -602,8 +610,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       ctx.strokeStyle = stroke;
       ctx.lineWidth = (isSelected ? 3.2 : 1.8) / Math.max(0.6, scale);
       ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (const point of pts.slice(1)) ctx.lineTo(point.x, point.y);
       ctx.stroke();
 
       if (kind === 'transformer') {
@@ -626,10 +634,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     };
 
     system.lines.forEach(line => {
-      drawBranch(line.id, line.fromBus, line.toBus, 'line', line.symbol);
+      drawBranch(line, 'line', line.symbol);
     });
     system.transformers.forEach(txf => {
-      drawBranch(txf.id, txf.fromBus, txf.toBus, 'transformer', txf.symbol);
+      drawBranch(txf, 'transformer', txf.symbol);
     });
 
     if (connectFrom && cursorWorld) {
@@ -639,9 +647,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         ctx.setLineDash([6 / scale, 4 / scale]);
         ctx.strokeStyle = '#2563eb';
         ctx.lineWidth = 1.6 / Math.max(0.6, scale);
+        const target = { x: cursorWorld.x / GRID_UNIT, y: cursorWorld.y / GRID_UNIT };
+        const start = anchorPoint(from, 0.5, target);
+        const preview = orthogonalPath(start, target);
         ctx.beginPath();
-        ctx.moveTo(from.x * GRID_UNIT, from.y * GRID_UNIT);
-        ctx.lineTo(cursorWorld.x, cursorWorld.y);
+        ctx.moveTo(preview[0].x * GRID_UNIT, preview[0].y * GRID_UNIT);
+        for (const point of preview.slice(1)) ctx.lineTo(point.x * GRID_UNIT, point.y * GRID_UNIT);
         ctx.stroke();
         ctx.restore();
       }

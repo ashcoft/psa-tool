@@ -29,11 +29,14 @@ electromechanical and control-system dynamics.
     set, and keeps explicit anchors untouched.
   - Only the terminal segments are recomputed from bus positions, so interior waypoints
     stay where the user put them when a bus is dragged.
-- [ ] **1.3 Interactive Drawing & Vertex Editing (`src/components/Canvas.tsx`, `src/components/PropertiesPanel.tsx`)**
-  - Rubber-band previews during click-to-connect (`Shift`/`Tab` toggles the mode) with port snap highlighting.
-  - Draggable vertex handles (double-click deletes) and segment midpoint handles (drag inserts a bend).
-  - Mid-line component dropping (dropping a bus, breaker or switch on a line splits it into two branches).
-  - Routing mode, anchor offset and "Reset Route" controls in the properties panel.
+- [~] **1.3 Interactive Drawing & Vertex Editing (`src/components/Canvas.tsx`, `src/components/PropertiesPanel.tsx`)**
+  - [x] Branches render through the router, so orthogonal routes and waypoints are visible on the diagram.
+  - [x] Rubber-band preview during click-to-connect follows the same orthogonal router.
+  - [x] Routing mode, anchor offsets, bend count and "Reset route" in the properties panel (lines and transformers).
+  - [x] Pure editing helpers — `nearestSegment`, `insertWaypoint`, `removeWaypoint` — with unit tests.
+  - [ ] Draggable vertex handles (double-click deletes) and segment midpoint handles (drag inserts a bend).
+  - [ ] Mid-line component dropping (dropping a bus, breaker or switch on a line splits it into two branches).
+  - [ ] `Shift`/`Tab` mode toggle during connect with port snap highlighting.
 - [ ] **1.4 Verification**
   - Unit tests for orthogonal geometry, busbar port spacing and legacy `.psa` migration — **done in this PR**.
   - E2E tests (Playwright) for click-to-connect routing, vertex dragging and mid-line splitting — pending 1.3.
