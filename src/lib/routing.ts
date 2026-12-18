@@ -389,47 +389,21 @@ export function splitBranchAt(
   };
 
   const label = branch.name ?? branch.id;
-  const shared = { waypoints: [] as RoutePoint[] };
-  const first = kind === 'line'
-    ? {
-        ...(branch as Line),
-        ...shared,
-        id: firstId,
-        name: `${label} (1)`,
-        toBus: busId,
-        resistance: branch.resistance * ratio,
-        reactance: branch.reactance * ratio,
-        susceptance: (branch as Line).susceptance * ratio,
-      }
-    : {
-        ...(branch as Transformer),
-        ...shared,
-        id: firstId,
-        name: `${label} (1)`,
-        toBus: busId,
-        resistance: branch.resistance * ratio,
-        reactance: branch.reactance * ratio,
-      };
-  const second = kind === 'line'
-    ? {
-        ...(branch as Line),
-        ...shared,
-        id: secondId,
-        name: `${label} (2)`,
-        fromBus: busId,
-        resistance: branch.resistance * (1 - ratio),
-        reactance: branch.reactance * (1 - ratio),
-        susceptance: (branch as Line).susceptance * (1 - ratio),
-      }
-    : {
-        ...(branch as Transformer),
-        ...shared,
-        id: secondId,
-        name: `${label} (2)`,
-        fromBus: busId,
-        resistance: branch.resistance * (1 - ratio),
-        reactance: branch.reactance * (1 - ratio),
-      };
+  const half = (id: string, suffix: string, fromBus: string, toBus: string, factor: number) => {
+    const base = {
+      ...branch,
+      waypoints: [] as RoutePoint[],
+      id,
+      name: `${label} (${suffix})`,
+      fromBus,
+      toBus,
+      resistance: branch.resistance * factor,
+      reactance: branch.reactance * factor,
+    };
+    return kind === 'line' ? { ...base, susceptance: (branch as Line).susceptance * factor } : base;
+  };
+  const first = half(firstId, '1', branch.fromBus, busId, ratio);
+  const second = half(secondId, '2', busId, branch.toBus, 1 - ratio);
 
   const next: PowerSystem = { ...system, buses: [...system.buses, newBus] };
   if (kind === 'line') {
