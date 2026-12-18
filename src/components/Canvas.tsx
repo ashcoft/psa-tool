@@ -12,7 +12,8 @@ import {
 import { IECSymbolType, Line, PowerFlowResult, PowerSystem, Transformer } from '@/types';
 import type { FaultStudyResult } from '@/lib/fault';
 import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpointHandles,
-  orthogonalPath, removeWaypoint, vertexHandles } from '@/lib/routing';
+  orthogonalPath, removeWaypoint, vertexHandles,
+  insertWaypointAt, insertionIndexForRoute } from '@/lib/routing';
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
@@ -52,6 +53,7 @@ interface CanvasProps {
   onCursorMove?: (world: { x: number; y: number } | null) => void;
   onDoubleClickElement?: (selection: Selection) => void;
   onBranchRouting?: (kind: 'line' | 'transformer', branch: Line | Transformer) => void;
+  onWaypointMove?: (kind: 'line' | 'transformer', id: string, index: number, point: { x: number; y: number }) => void;
   fitKey?: number;
 }
 
@@ -237,6 +239,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     onCursorMove,
     onDoubleClickElement,
     onBranchRouting,
+    onWaypointMove,
     fitKey,
   },
   ref
@@ -349,6 +352,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     updateMarquee(null);
     setConnectFrom(null);
     panRef.current = null;
+    // A bend drag owns the same move transaction as an element drag, so it has to
+    // be closed here too or the undo snapshot stays open.
+    if (handleDragRef.current) onMoveEnd();
+    handleDragRef.current = null;
     if (dragRef.current) onMoveEnd();
     dragRef.current = null;
   }, [onMoveEnd, updateMarquee]);
@@ -1165,7 +1172,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     showGrid,
     showVoltageOverlay,
     size,
-    system,, selectedBranches]);
+    system,
+    selectedBranches,
+  ]);
 
   useEffect(() => {
     draw();
@@ -1384,13 +1393,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       } else {
         // Dragging a midpoint inserts a bend there and keeps dragging it.
         const point = { x: grabbed.handle.point.x / GRID_UNIT, y: grabbed.handle.point.y / GRID_UNIT };
-        const waypoints = insertWaypoint(grabbed.branch.waypoints ?? [], point);
-        onBranchRouting?.(grabbed.kind, { ...grabbed.branch, routingMode: 'orthogonal', waypoints });
-        handleDragRef.current = {
-          kind: grabbed.kind,
-          id: grabbed.branch.id,
-          index: waypoints.findIndex(waypoint => waypoint === point),
-        };
+        const route = buildBranchRoute(system, grabbed.branch);
+        const at = insertionIndexForRoute(route, grabbed.branch.waypoints ?? [], grabbed.handle.index);
+        const inserted = insertWaypointAt(grabbed.branch.waypoints ?? [], point, at);
+        onBranchRouting?.(grabbed.kind, { ...grabbed.branch, waypoints: inserted.waypoints });
+        handleDragRef.current = { kind: grabbed.kind, id: grabbed.branch.id, index: inserted.index };
       }
       onMoveStart();
       return;
@@ -1442,9 +1449,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
           gx = Math.round(gx / SNAP) * SNAP;
           gy = Math.round(gy / SNAP) * SNAP;
         }
-        const waypoints = (branch.waypoints ?? []).map((waypoint, i) =>
-          i === index ? { x: gx, y: gy } : waypoint);
-        onBranchRouting?.(kind, { ...branch, waypoints });
+        onWaypointMove?.(kind, id, index, { x: gx, y: gy });
       }
       return;
     }
