@@ -12,6 +12,11 @@ import {
   nearestSegment,
   removeWaypoint,
   RESET_ROUTING,
+  vertexHandles,
+  midpointHandles,
+  hitTestHandles,
+  insertWaypointAt,
+  insertionIndexForRoute,
 } from './routing';
 import { normalizeSystem } from './project';
 import type { Bus } from '@/types';
@@ -239,5 +244,53 @@ describe('vertex editing helpers', () => {
       fromAnchor: 0.5,
       toAnchor: 0.5,
     });
+  });
+});
+
+describe('route handles', () => {
+  it('gives one vertex handle per waypoint', () => {
+    const handles = vertexHandles([{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+    expect(handles.map(h => h.index)).toEqual([0, 1]);
+    expect(handles[1]).toMatchObject({ kind: 'vertex', point: { x: 3, y: 4 } });
+  });
+
+  it('puts a midpoint handle on every segment', () => {
+    const handles = midpointHandles([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]);
+    expect(handles).toHaveLength(2);
+    expect(handles[0].point).toEqual({ x: 5, y: 0 });
+    expect(handles[1].point).toEqual({ x: 10, y: 5 });
+  });
+
+  it('hit-tests within the tolerance and prefers a vertex', () => {
+    const handles = [
+      ...vertexHandles([{ x: 10, y: 0 }]),
+      ...midpointHandles([{ x: 0, y: 0 }, { x: 10, y: 0 }]),
+    ];
+    expect(hitTestHandles(handles, { x: 10.4, y: 0.2 }, 1)?.kind).toBe('vertex');
+    expect(hitTestHandles(handles, { x: 4.9, y: 0.1 }, 1)?.kind).toBe('midpoint');
+    expect(hitTestHandles(handles, { x: 50, y: 50 }, 1)).toBeNull();
+  });
+});
+
+describe('index-aware insertion', () => {
+  it('inserts at an explicit index and reports it', () => {
+    const result = insertWaypointAt([{ x: 0, y: 0 }, { x: 10, y: 0 }], { x: 5, y: 0 }, 1);
+    expect(result.index).toBe(1);
+    expect(result.waypoints[1]).toEqual({ x: 5, y: 0 });
+    expect(result.waypoints).toHaveLength(3);
+  });
+
+  it('clamps an out-of-range index', () => {
+    const result = insertWaypointAt([{ x: 0, y: 0 }], { x: 9, y: 9 }, 99);
+    expect(result.index).toBe(1);
+  });
+
+  it('maps a routed segment back to a waypoint index', () => {
+    const waypoints = [{ x: 5, y: 5 }];
+    // The router adds its own corner at (5,0) before the user bend.
+    const route = [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }, { x: 10, y: 5 }];
+    expect(insertionIndexForRoute(route, waypoints, 1)).toBe(0);
+    expect(insertionIndexForRoute(route, waypoints, 2)).toBe(1);
+    expect(insertionIndexForRoute(route, waypoints, 0)).toBe(0);
   });
 });

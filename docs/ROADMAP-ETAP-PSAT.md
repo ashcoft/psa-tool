@@ -34,7 +34,9 @@ electromechanical and control-system dynamics.
   - [x] Rubber-band preview during click-to-connect follows the same orthogonal router.
   - [x] Routing mode, anchor offsets, bend count and "Reset route" in the properties panel (lines and transformers).
   - [x] Pure editing helpers — `nearestSegment`, `insertWaypoint`, `removeWaypoint` — with unit tests.
-  - [ ] Draggable vertex handles (double-click deletes) and segment midpoint handles (drag inserts a bend).
+  - [x] Draggable vertex handles and segment midpoint handles: dragging a bend moves it, dragging a
+    segment midpoint inserts a bend there and keeps dragging it, double-clicking a bend removes it.
+    Handles render only for the selected branch and respect grid snapping.
   - [ ] Mid-line component dropping (dropping a bus, breaker or switch on a line splits it into two branches).
   - [ ] `Shift`/`Tab` mode toggle during connect with port snap highlighting.
 - [ ] **1.4 Verification**

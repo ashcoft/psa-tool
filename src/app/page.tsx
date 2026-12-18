@@ -1098,6 +1098,8 @@ export default function Home() {
               onSelectMany={selectMany}
               onMoveStart={project.beginMove}
               onMoveEnd={project.endMove}
+              onBranchRouting={(kind, branch) => project.updateElement(kind, branch)}
+              onWaypointMove={project.moveWaypoint}
               onMoveElements={project.moveElements}
               onBranchConnect={handleBranchConnect}
               onDropComponent={handleDropComponent}

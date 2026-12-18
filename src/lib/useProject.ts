@@ -77,6 +77,7 @@ export interface UseProjectResult {
   moveBus: (busId: string, x: number, y: number) => void;
   moveComponent: (componentId: string, x: number, y: number) => void;
   moveElements: (moves: { kind: 'bus' | 'component'; id: string; x: number; y: number }[]) => void;
+  moveWaypoint: (kind: 'line' | 'transformer', id: string, index: number, point: { x: number; y: number }) => void;
   autoArrange: () => void;
 }
 
@@ -655,6 +656,32 @@ export function useProject(initialSystem: PowerSystem, initialName?: string): Us
     }));
   }, []);
 
+  // Like moveBus, this does not push history: beginMove/endMove around a drag turn
+  // the whole gesture into a single undo entry instead of one per mouse move.
+  const moveWaypoint = useCallback(
+    (kind: 'line' | 'transformer', id: string, index: number, point: { x: number; y: number }) => {
+      const apply = <T extends Line | Transformer>(branch: T): T => ({
+        ...branch,
+        waypoints: (branch.waypoints ?? []).map((waypoint, i) =>
+          i === index ? { x: point.x, y: point.y } : waypoint),
+      });
+      setState(prev => ({
+        ...prev,
+        system: {
+          ...prev.system,
+          lines: kind === 'line'
+            ? prev.system.lines.map(branch => (branch.id === id ? apply(branch) : branch))
+            : prev.system.lines,
+          transformers: kind === 'transformer'
+            ? prev.system.transformers.map(branch => (branch.id === id ? apply(branch) : branch))
+            : prev.system.transformers,
+        },
+        dirty: true,
+      }));
+    },
+    [],
+  );
+
   const moveComponent = useCallback((componentId: string, x: number, y: number) => {
     setState(prev => ({
       ...prev,
@@ -790,6 +817,7 @@ export function useProject(initialSystem: PowerSystem, initialName?: string): Us
     moveBus,
     moveComponent,
     moveElements,
+    moveWaypoint,
     autoArrange,
   };
 }

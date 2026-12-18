@@ -205,11 +205,46 @@ export function nearestSegment(
  * midpoint handle inserts a corner where the user dropped it rather than at the
  * end of the list.
  */
+export function insertWaypointAt(
+  waypoints: RoutePoint[],
+  point: RoutePoint,
+  index?: number,
+): { waypoints: RoutePoint[]; index: number } {
+  const at = index ?? (waypoints.length === 0
+    ? 0
+    : (nearestSegment(waypoints, point)?.index ?? waypoints.length - 1) + 1);
+  const bounded = Math.min(Math.max(at, 0), waypoints.length);
+  return {
+    waypoints: [...waypoints.slice(0, bounded), { x: point.x, y: point.y }, ...waypoints.slice(bounded)],
+    index: bounded,
+  };
+}
+
 export function insertWaypoint(waypoints: RoutePoint[], point: RoutePoint): RoutePoint[] {
-  if (waypoints.length === 0) return [{ x: point.x, y: point.y }];
-  const nearest = nearestSegment(waypoints, point);
-  const at = nearest ? nearest.index + 1 : waypoints.length;
-  return [...waypoints.slice(0, at), { x: point.x, y: point.y }, ...waypoints.slice(at)];
+  return insertWaypointAt(waypoints, point).waypoints;
+}
+
+/**
+ * Where a new bend belongs when the user grabs the midpoint of routed segment
+ * `segmentIndex`.
+ *
+ * Counting the waypoints that already appear at or before that segment in the
+ * route keeps the new bend in drawing order; ordering by the waypoint-only
+ * polyline gets it wrong as soon as the router adds corners of its own.
+ */
+export function insertionIndexForRoute(
+  route: RoutePoint[],
+  waypoints: RoutePoint[],
+  segmentIndex: number,
+): number {
+  let before = 0;
+  for (const waypoint of waypoints) {
+    const at = route.findIndex(
+      point => Math.abs(point.x - waypoint.x) < 1e-9 && Math.abs(point.y - waypoint.y) < 1e-9,
+    );
+    if (at >= 0 && at <= segmentIndex) before += 1;
+  }
+  return before;
 }
 
 /** Remove one bend vertex by index. */
@@ -225,3 +260,44 @@ export const RESET_ROUTING = {
   fromAnchor: 0.5,
   toAnchor: 0.5,
 } as const satisfies BranchGeometry;
+
+export interface RouteHandle {
+  kind: 'vertex' | 'midpoint';
+  /** Waypoint index for a vertex, segment index for a midpoint. */
+  index: number;
+  point: RoutePoint;
+}
+
+/** Draggable bend vertices, one per user waypoint. */
+export function vertexHandles(waypoints: RoutePoint[]): RouteHandle[] {
+  return waypoints.map((point, index) => ({ kind: 'vertex' as const, index, point }));
+}
+
+/** Handles at the middle of every routed segment; dragging one inserts a bend there. */
+export function midpointHandles(route: RoutePoint[]): RouteHandle[] {
+  const handles: RouteHandle[] = [];
+  for (let i = 0; i < route.length - 1; i += 1) {
+    const a = route[i];
+    const b = route[i + 1];
+    handles.push({ kind: 'midpoint', index: i, point: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } });
+  }
+  return handles;
+}
+
+/** Closest handle within `tolerance`, vertices winning ties so bends stay grabbable. */
+export function hitTestHandles(
+  handles: RouteHandle[],
+  point: RoutePoint,
+  tolerance: number,
+): RouteHandle | null {
+  let best: { handle: RouteHandle; distance: number } | null = null;
+  for (const handle of handles) {
+    const distance = Math.hypot(handle.point.x - point.x, handle.point.y - point.y);
+    if (distance > tolerance) continue;
+    if (!best || distance < best.distance
+        || (distance === best.distance && handle.kind === 'vertex')) {
+      best = { handle, distance };
+    }
+  }
+  return best?.handle ?? null;
+}
