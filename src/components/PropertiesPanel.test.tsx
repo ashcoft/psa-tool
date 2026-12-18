@@ -76,3 +76,58 @@ describe('PropertiesPanel', () => {
     expect(screen.getByText('No problems detected')).toBeInTheDocument();
   });
 });
+
+describe('routing controls', () => {
+  const lineId = system.lines[0].id;
+
+  it('shows the routing controls for a line', () => {
+    renderPanel({ selection: { type: 'line', id: lineId } });
+    expect(screen.getByText('Routing')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Orthogonal')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reset route/i })).toBeInTheDocument();
+  });
+
+  it('resets the route to the defaults', async () => {
+    const props = renderPanel({ selection: { type: 'line', id: lineId } });
+    await userEvent.click(screen.getByRole('button', { name: /reset route/i }));
+    // update() is debounced, so the change lands on the next tick
+    await waitFor(() => expect(props.onChange).toHaveBeenCalled());
+    const call = (props.onChange as Mock).mock.calls.at(-1)!;
+    expect(call[0]).toBe('line');
+    expect(call[1].routingMode).toBe('orthogonal');
+    expect(call[1].waypoints).toEqual([]);
+    expect(call[1].fromAnchor).toBe(0.5);
+    expect(call[1].toAnchor).toBe(0.5);
+  });
+
+  it('switches the routing mode to straight', async () => {
+    const props = renderPanel({ selection: { type: 'line', id: lineId } });
+    await userEvent.selectOptions(screen.getByDisplayValue('Orthogonal'), 'straight');
+    await waitFor(() => expect(props.onChange).toHaveBeenCalled());
+    const call = (props.onChange as Mock).mock.calls.at(-1)!;
+    expect(call[1].routingMode).toBe('straight');
+  });
+
+  it('clamps an anchor offset into 0..1', async () => {
+    const props = renderPanel({ selection: { type: 'line', id: lineId } });
+    const anchor = screen.getAllByDisplayValue('0.5')[0];
+    await userEvent.clear(anchor);
+    await userEvent.type(anchor, '9');
+    await waitFor(() => expect(props.onChange).toHaveBeenCalled());
+    const call = (props.onChange as Mock).mock.calls.at(-1)!;
+    expect(call[1].fromAnchor).toBeLessThanOrEqual(1);
+  });
+
+  it('shows the routing controls for a transformer too', () => {
+    const withTxf = {
+      ...system,
+      transformers: [{
+        id: 'T1', name: 'T1', fromBus: system.buses[0].id, toBus: system.buses[1].id,
+        resistance: 0, reactance: 0.05, tap: 1, shift: 0, rating: 100, active: true,
+      }],
+    } as typeof system;
+    renderPanel({ system: withTxf, selection: { type: 'transformer', id: 'T1' } });
+    expect(screen.getByText('Routing')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reset route/i })).toBeInTheDocument();
+  });
+});

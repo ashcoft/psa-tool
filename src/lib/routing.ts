@@ -176,3 +176,52 @@ export function assignBusbarAnchors(branches: RoutableBranch[], side: 'from' | '
     return typeof explicit === 'number' && Number.isFinite(explicit) ? clampAnchor(explicit) : slots[index];
   });
 }
+
+/** Closest segment of a polyline to `point`, with the projected point on it. */
+export function nearestSegment(
+  points: RoutePoint[],
+  point: RoutePoint,
+): { index: number; distance: number; project: RoutePoint } | null {
+  if (points.length < 2) return null;
+  let best: { index: number; distance: number; project: RoutePoint } | null = null;
+  for (let i = 0; i < points.length - 1; i += 1) {
+    const a = points[i];
+    const b = points[i + 1];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const lengthSq = dx * dx + dy * dy;
+    const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSq));
+    const project = { x: a.x + t * dx, y: a.y + t * dy };
+    const distance = Math.hypot(point.x - project.x, point.y - project.y);
+    if (!best || distance < best.distance) best = { index: i, distance, project };
+  }
+  return best;
+}
+
+/**
+ * Insert a bend vertex at `point`.
+ *
+ * The new vertex is ordered along the existing waypoint path, so dragging a
+ * midpoint handle inserts a corner where the user dropped it rather than at the
+ * end of the list.
+ */
+export function insertWaypoint(waypoints: RoutePoint[], point: RoutePoint): RoutePoint[] {
+  if (waypoints.length === 0) return [{ x: point.x, y: point.y }];
+  const nearest = nearestSegment(waypoints, point);
+  const at = nearest ? nearest.index + 1 : waypoints.length;
+  return [...waypoints.slice(0, at), { x: point.x, y: point.y }, ...waypoints.slice(at)];
+}
+
+/** Remove one bend vertex by index. */
+export function removeWaypoint(waypoints: RoutePoint[], index: number): RoutePoint[] {
+  if (index < 0 || index >= waypoints.length) return waypoints;
+  return waypoints.filter((_, i) => i !== index);
+}
+
+/** Routing state after "Reset Route": orthogonal, no bends, centred anchors. */
+export const RESET_ROUTING = {
+  routingMode: 'orthogonal',
+  waypoints: [],
+  fromAnchor: 0.5,
+  toAnchor: 0.5,
+} as const satisfies BranchGeometry;
