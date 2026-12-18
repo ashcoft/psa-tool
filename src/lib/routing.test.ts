@@ -17,6 +17,9 @@ import {
   hitTestHandles,
   insertWaypointAt,
   insertionIndexForRoute,
+  findBranchAt,
+  routeRatio,
+  splitBranchAt,
 } from './routing';
 import { normalizeSystem } from './project';
 import type { Bus } from '@/types';
@@ -292,5 +295,45 @@ describe('index-aware insertion', () => {
     expect(insertionIndexForRoute(route, waypoints, 1)).toBe(0);
     expect(insertionIndexForRoute(route, waypoints, 2)).toBe(1);
     expect(insertionIndexForRoute(route, waypoints, 0)).toBe(0);
+  });
+});
+
+describe('mid-line splitting', () => {
+  const system = {
+    buses: [bus('a', 0, 0), bus('b', 10, 0)],
+    lines: [{
+      id: 'L1', name: 'L1', fromBus: 'a', toBus: 'b',
+      resistance: 0.02, reactance: 0.04, susceptance: 0.1, rating: 100, active: true,
+      routingMode: 'straight' as const,
+    }],
+    transformers: [],
+  };
+
+  it('finds the branch under the cursor', () => {
+    expect(findBranchAt(system as never, { x: 5, y: 0.1 })?.branch.id).toBe('L1');
+    expect(findBranchAt(system as never, { x: 5, y: 5 })).toBeNull();
+  });
+
+  it('reports the position along the route', () => {
+    const route = [{ x: 0, y: 0 }, { x: 10, y: 0 }];
+    expect(routeRatio(route, 0, { x: 5, y: 0 })).toBeCloseTo(0.5);
+  });
+
+  it('splits a line into two halves through a new bus', () => {
+    const result = splitBranchAt(system as never, 'line', 'L1', { x: 5, y: 0 });
+    expect(result).not.toBeNull();
+    const next = result!.system;
+    expect(next.buses).toHaveLength(3);
+    expect(next.lines).toHaveLength(2);
+    const [first, second] = next.lines;
+    expect(first.toBus).toBe(result!.busId);
+    expect(second.fromBus).toBe(result!.busId);
+    expect(first.resistance + second.resistance).toBeCloseTo(0.02);
+    expect(first.reactance + second.reactance).toBeCloseTo(0.04);
+    expect(next.buses.find(b => b.id === result!.busId)?.x).toBeCloseTo(5);
+  });
+
+  it('returns null for an unknown branch', () => {
+    expect(splitBranchAt(system as never, 'line', 'nope', { x: 5, y: 0 })).toBeNull();
   });
 });

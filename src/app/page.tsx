@@ -6,6 +6,7 @@ import Ribbon from '@/components/Ribbon';
 import Toolbar from '@/components/Toolbar';
 import Sidebar from '@/components/Sidebar';
 import PropertiesPanel from '@/components/PropertiesPanel';
+import { findBranchAt, splitBranchAt } from '@/lib/routing';
 import OutputWindow from '@/components/OutputWindow';
 import SettingsDialog from '@/components/SettingsDialog';
 import SpecialtyDialog, { SpecialtyTab } from '@/components/SpecialtyDialog';
@@ -539,6 +540,21 @@ export default function Home() {
 
   const handleDropComponent = useCallback(
     (kind: string, position: { x: number; y: number }) => {
+      // Dropping onto a branch splits it at the drop point: a new bus lands there and
+      // the branch becomes two halves through it. The dropped element then attaches
+      // to that new bus, so a breaker or switch ends up inline with the line.
+      if (kind !== 'line' && kind !== 'transformer') {
+        const under = findBranchAt(project.system, position, 0.4);
+        if (under) {
+          const split = splitBranchAt(project.system, under.kind, under.branch.id, position);
+          if (split) {
+            project.commit(split.system, `Split ${under.kind} ${under.branch.id}`);
+            log(`Split ${under.kind} ${under.branch.id} at the drop point.`);
+            if (kind.startsWith('bus-')) return;
+          }
+        }
+      }
+
       if (kind.startsWith('component:')) {
         addCatalogComponent(kind.slice('component:'.length), position);
         return;
