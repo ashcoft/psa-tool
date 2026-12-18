@@ -225,3 +225,145 @@ export const RESET_ROUTING = {
   fromAnchor: 0.5,
   toAnchor: 0.5,
 } as const satisfies BranchGeometry;
+
+/** Where a branch runs closest to `point`, if it is within `tolerance`. */
+export function findBranchAt(
+  system: Pick<PowerSystem, 'buses' | 'lines' | 'transformers'>,
+  point: RoutePoint,
+  tolerance = 0.4,
+): { kind: 'line' | 'transformer'; branch: Line | Transformer } | null {
+  const candidates: { kind: 'line' | 'transformer'; branch: Line | Transformer; distance: number }[] = [];
+  const consider = (kind: 'line' | 'transformer', branch: Line | Transformer) => {
+    const hit = nearestSegment(buildBranchRoute(system as PowerSystem, branch), point);
+    if (!hit || hit.distance > tolerance) return;
+    candidates.push({ kind, branch, distance: hit.distance });
+  };
+  system.lines.forEach(branch => consider('line', branch));
+  system.transformers.forEach(branch => consider('transformer', branch));
+  if (candidates.length === 0) return null;
+  candidates.sort((a, b) => a.distance - b.distance);
+  return { kind: candidates[0].kind, branch: candidates[0].branch };
+}
+
+/** Fraction of the polyline length that comes before segment `index`'s projection. */
+export function routeRatio(route: RoutePoint[], index: number, project: RoutePoint): number {
+  let total = 0;
+  let before = 0;
+  for (let i = 0; i < route.length - 1; i += 1) {
+    const length = Math.hypot(route[i + 1].x - route[i].x, route[i + 1].y - route[i].y);
+    total += length;
+    if (i < index) before += length;
+    else if (i === index) before += Math.hypot(project.x - route[i].x, project.y - route[i].y);
+  }
+  if (total === 0) return 0.5;
+  return Math.min(1, Math.max(0, before / total));
+}
+
+function uniqueId(taken: Set<string>, base: string): string {
+  let id = base;
+  let n = 2;
+  while (taken.has(id)) id = `${base}_${n++}`;
+  return id;
+}
+
+/**
+ * Split a branch at `point` by inserting a bus there.
+ *
+ * Impedance is apportioned by where the point falls along the routed polyline, so
+ * the two halves add up to the original. Waypoints are dropped: each half is a
+ * fresh route between its end bus and the new one.
+ */
+export function splitBranchAt(
+  system: PowerSystem,
+  kind: 'line' | 'transformer',
+  branchId: string,
+  point: RoutePoint,
+): { system: PowerSystem; busId: string } | null {
+  const branch = kind === 'line'
+    ? system.lines.find(item => item.id === branchId)
+    : system.transformers.find(item => item.id === branchId);
+  if (!branch) return null;
+
+  const hit = nearestSegment(buildBranchRoute(system, branch), point);
+  if (!hit) return null;
+  const ratio = routeRatio(buildBranchRoute(system, branch), hit.index, hit.project);
+
+  const taken = new Set(system.buses.map(bus => bus.id));
+  const busId = uniqueId(taken, `${branch.id}_s`);
+  const takenBranches = new Set([
+    ...system.lines.map(item => item.id),
+    ...system.transformers.map(item => item.id),
+  ]);
+  const firstId = uniqueId(takenBranches, `${branch.id}_a`);
+  const secondId = uniqueId(takenBranches, `${branch.id}_b`);
+
+  const newBus: Bus = {
+    id: busId,
+    name: `Bus ${busId}`,
+    type: 'pq',
+    voltage: 1,
+    angle: 0,
+    vmin: 0.9,
+    vmax: 1.1,
+    area: 1,
+    region: 1,
+    x: hit.project.x,
+    y: hit.project.y,
+    active: true,
+  };
+
+  const label = branch.name ?? branch.id;
+  const shared = { waypoints: [] as RoutePoint[] };
+  const first = kind === 'line'
+    ? {
+        ...(branch as Line),
+        ...shared,
+        id: firstId,
+        name: `${label} (1)`,
+        toBus: busId,
+        resistance: branch.resistance * ratio,
+        reactance: branch.reactance * ratio,
+        susceptance: (branch as Line).susceptance * ratio,
+      }
+    : {
+        ...(branch as Transformer),
+        ...shared,
+        id: firstId,
+        name: `${label} (1)`,
+        toBus: busId,
+        resistance: branch.resistance * ratio,
+        reactance: branch.reactance * ratio,
+      };
+  const second = kind === 'line'
+    ? {
+        ...(branch as Line),
+        ...shared,
+        id: secondId,
+        name: `${label} (2)`,
+        fromBus: busId,
+        resistance: branch.resistance * (1 - ratio),
+        reactance: branch.reactance * (1 - ratio),
+        susceptance: (branch as Line).susceptance * (1 - ratio),
+      }
+    : {
+        ...(branch as Transformer),
+        ...shared,
+        id: secondId,
+        name: `${label} (2)`,
+        fromBus: busId,
+        resistance: branch.resistance * (1 - ratio),
+        reactance: branch.reactance * (1 - ratio),
+      };
+
+  const next: PowerSystem = { ...system, buses: [...system.buses, newBus] };
+  if (kind === 'line') {
+    next.lines = [...system.lines.filter(item => item.id !== branchId), first as Line, second as Line];
+  } else {
+    next.transformers = [
+      ...system.transformers.filter(item => item.id !== branchId),
+      first as Transformer,
+      second as Transformer,
+    ];
+  }
+  return { system: next, busId };
+}
