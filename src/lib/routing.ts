@@ -225,3 +225,44 @@ export const RESET_ROUTING = {
   fromAnchor: 0.5,
   toAnchor: 0.5,
 } as const satisfies BranchGeometry;
+
+export interface RouteHandle {
+  kind: 'vertex' | 'midpoint';
+  /** Waypoint index for a vertex, segment index for a midpoint. */
+  index: number;
+  point: RoutePoint;
+}
+
+/** Draggable bend vertices, one per user waypoint. */
+export function vertexHandles(waypoints: RoutePoint[]): RouteHandle[] {
+  return waypoints.map((point, index) => ({ kind: 'vertex' as const, index, point }));
+}
+
+/** Handles at the middle of every routed segment; dragging one inserts a bend there. */
+export function midpointHandles(route: RoutePoint[]): RouteHandle[] {
+  const handles: RouteHandle[] = [];
+  for (let i = 0; i < route.length - 1; i += 1) {
+    const a = route[i];
+    const b = route[i + 1];
+    handles.push({ kind: 'midpoint', index: i, point: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } });
+  }
+  return handles;
+}
+
+/** Closest handle within `tolerance`, vertices winning ties so bends stay grabbable. */
+export function hitTestHandles(
+  handles: RouteHandle[],
+  point: RoutePoint,
+  tolerance: number,
+): RouteHandle | null {
+  let best: { handle: RouteHandle; distance: number } | null = null;
+  for (const handle of handles) {
+    const distance = Math.hypot(handle.point.x - point.x, handle.point.y - point.y);
+    if (distance > tolerance) continue;
+    if (!best || distance < best.distance
+        || (distance === best.distance && handle.kind === 'vertex')) {
+      best = { handle, distance };
+    }
+  }
+  return best?.handle ?? null;
+}

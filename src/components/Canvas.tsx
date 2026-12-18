@@ -11,7 +11,8 @@ import {
 } from 'react';
 import { IECSymbolType, Line, PowerFlowResult, PowerSystem, Transformer } from '@/types';
 import type { FaultStudyResult } from '@/lib/fault';
-import { anchorPoint, buildBranchRoute, orthogonalPath } from '@/lib/routing';
+import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpointHandles,
+  orthogonalPath, removeWaypoint, vertexHandles } from '@/lib/routing';
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
@@ -50,6 +51,7 @@ interface CanvasProps {
   onContextMenu: (selection: Selection, clientX: number, clientY: number) => void;
   onCursorMove?: (world: { x: number; y: number } | null) => void;
   onDoubleClickElement?: (selection: Selection) => void;
+  onBranchRouting?: (kind: 'line' | 'transformer', branch: Line | Transformer) => void;
   fitKey?: number;
 }
 
@@ -234,6 +236,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     onContextMenu,
     onCursorMove,
     onDoubleClickElement,
+    onBranchRouting,
     fitKey,
   },
   ref
@@ -256,6 +259,42 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   const lastFitKey = useRef(fitKey);
 
   const busById = useMemo(() => new Map(system.buses.map(bus => [bus.id, bus])), [system.buses]);
+
+  const handleDragRef = useRef<{ kind: 'line' | 'transformer'; id: string; index: number } | null>(null);
+
+  const selectedBranches = useCallback(() => {
+    const out: { kind: 'line' | 'transformer'; branch: Line | Transformer }[] = [];
+    for (const selection of selections) {
+      if (selection.type === 'line') {
+        const branch = system.lines.find(line => line.id === selection.id);
+        if (branch) out.push({ kind: 'line', branch });
+      } else if (selection.type === 'transformer') {
+        const branch = system.transformers.find(txf => txf.id === selection.id);
+        if (branch) out.push({ kind: 'transformer', branch });
+      }
+    }
+    return out;
+  }, [selections, system]);
+
+  // Bend handles are drawn and hit-tested in canvas space, while waypoints are stored
+  // in grid units, so every crossing multiplies or divides by GRID_UNIT.
+  const routeHandles = (branch: Line | Transformer) => {
+    const toCanvas = (point: { x: number; y: number }) => ({ x: point.x * GRID_UNIT, y: point.y * GRID_UNIT });
+    const route = buildBranchRoute(system, branch).map(toCanvas);
+    return [
+      ...vertexHandles((branch.waypoints ?? []).map(toCanvas)),
+      ...midpointHandles(route),
+    ];
+  };
+
+  const findHandleAt = (world: { x: number; y: number }) => {
+    const tolerance = 8 / Math.max(0.6, scale);
+    for (const { kind, branch } of selectedBranches()) {
+      const handle = hitTestHandles(routeHandles(branch), world, tolerance);
+      if (handle) return { kind, branch, handle };
+    }
+    return null;
+  };
 
   const toWorld = useCallback(
     (clientX: number, clientY: number) => {
@@ -638,6 +677,28 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     });
     system.transformers.forEach(txf => {
       drawBranch(txf, 'transformer', txf.symbol);
+    });
+
+    // Bend vertices (squares) and segment midpoints (dots) for the selected branch.
+    const handleScale = Math.max(0.6, scale);
+    selectedBranches().forEach(({ branch }) => {
+      const route = buildBranchRoute(system, branch).map(point => ({
+        x: point.x * GRID_UNIT,
+        y: point.y * GRID_UNIT,
+      }));
+      ctx.save();
+      ctx.fillStyle = '#93c5fd';
+      for (const handle of midpointHandles(route)) {
+        ctx.beginPath();
+        ctx.arc(handle.point.x, handle.point.y, 3 / handleScale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#2563eb';
+      const size = 7 / handleScale;
+      for (const waypoint of branch.waypoints ?? []) {
+        ctx.fillRect(waypoint.x * GRID_UNIT - size / 2, waypoint.y * GRID_UNIT - size / 2, size, size);
+      }
+      ctx.restore();
     });
 
     if (connectFrom && cursorWorld) {
@@ -1104,8 +1165,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     showGrid,
     showVoltageOverlay,
     size,
-    system,
-  ]);
+    system,, selectedBranches]);
 
   useEffect(() => {
     draw();
@@ -1316,6 +1376,26 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const world = toWorld(event.clientX, event.clientY);
+
+    const grabbed = findHandleAt(world);
+    if (grabbed) {
+      if (grabbed.handle.kind === 'vertex') {
+        handleDragRef.current = { kind: grabbed.kind, id: grabbed.branch.id, index: grabbed.handle.index };
+      } else {
+        // Dragging a midpoint inserts a bend there and keeps dragging it.
+        const point = { x: grabbed.handle.point.x / GRID_UNIT, y: grabbed.handle.point.y / GRID_UNIT };
+        const waypoints = insertWaypoint(grabbed.branch.waypoints ?? [], point);
+        onBranchRouting?.(grabbed.kind, { ...grabbed.branch, routingMode: 'orthogonal', waypoints });
+        handleDragRef.current = {
+          kind: grabbed.kind,
+          id: grabbed.branch.id,
+          index: waypoints.findIndex(waypoint => waypoint === point),
+        };
+      }
+      onMoveStart();
+      return;
+    }
+
     const hit = hitTest(world.x, world.y);
 
     if ((tool === 'line' || tool === 'transformer') && hit.type === 'bus' && hit.id) {
@@ -1350,6 +1430,25 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       return;
     }
 
+    if (handleDragRef.current) {
+      const { kind, id, index } = handleDragRef.current;
+      const branch = kind === 'line'
+        ? system.lines.find(line => line.id === id)
+        : system.transformers.find(txf => txf.id === id);
+      if (branch) {
+        let gx = world.x / GRID_UNIT;
+        let gy = world.y / GRID_UNIT;
+        if (snapToGrid && !event.altKey) {
+          gx = Math.round(gx / SNAP) * SNAP;
+          gy = Math.round(gy / SNAP) * SNAP;
+        }
+        const waypoints = (branch.waypoints ?? []).map((waypoint, i) =>
+          i === index ? { x: gx, y: gy } : waypoint);
+        onBranchRouting?.(kind, { ...branch, waypoints });
+      }
+      return;
+    }
+
     if (dragRef.current) {
       const distance = Math.hypot(
         world.x - dragRef.current.startWorld.x,
@@ -1379,6 +1478,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   };
 
   const endInteraction = () => {
+    if (handleDragRef.current) onMoveEnd();
+    handleDragRef.current = null;
     if (dragRef.current) onMoveEnd();
     dragRef.current = null;
     panRef.current = null;
@@ -1430,6 +1531,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
     const world = toWorld(event.clientX, event.clientY);
+    const grabbed = findHandleAt(world);
+    if (grabbed && grabbed.handle.kind === 'vertex') {
+      const waypoints = removeWaypoint(grabbed.branch.waypoints ?? [], grabbed.handle.index);
+      onBranchRouting?.(grabbed.kind, { ...grabbed.branch, waypoints });
+      return;
+    }
     const hit = hitTest(world.x, world.y);
     if (hit.type && hit.id) {
       onSelect(hit);

@@ -12,6 +12,9 @@ import {
   nearestSegment,
   removeWaypoint,
   RESET_ROUTING,
+  vertexHandles,
+  midpointHandles,
+  hitTestHandles,
 } from './routing';
 import { normalizeSystem } from './project';
 import type { Bus } from '@/types';
@@ -239,5 +242,30 @@ describe('vertex editing helpers', () => {
       fromAnchor: 0.5,
       toAnchor: 0.5,
     });
+  });
+});
+
+describe('route handles', () => {
+  it('gives one vertex handle per waypoint', () => {
+    const handles = vertexHandles([{ x: 1, y: 2 }, { x: 3, y: 4 }]);
+    expect(handles.map(h => h.index)).toEqual([0, 1]);
+    expect(handles[1]).toMatchObject({ kind: 'vertex', point: { x: 3, y: 4 } });
+  });
+
+  it('puts a midpoint handle on every segment', () => {
+    const handles = midpointHandles([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }]);
+    expect(handles).toHaveLength(2);
+    expect(handles[0].point).toEqual({ x: 5, y: 0 });
+    expect(handles[1].point).toEqual({ x: 10, y: 5 });
+  });
+
+  it('hit-tests within the tolerance and prefers a vertex', () => {
+    const handles = [
+      ...vertexHandles([{ x: 10, y: 0 }]),
+      ...midpointHandles([{ x: 0, y: 0 }, { x: 10, y: 0 }]),
+    ];
+    expect(hitTestHandles(handles, { x: 10.4, y: 0.2 }, 1)?.kind).toBe('vertex');
+    expect(hitTestHandles(handles, { x: 4.9, y: 0.1 }, 1)?.kind).toBe('midpoint');
+    expect(hitTestHandles(handles, { x: 50, y: 50 }, 1)).toBeNull();
   });
 });
