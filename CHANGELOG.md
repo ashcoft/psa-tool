@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+# [1.10.0](https://github.com/ashcoft/psa-tool/compare/v1.9.4...v1.10.0) (2026-12-18)
+
+### Features
+
+* **sld:** branch routing data model and orthogonal router ([7788d06](https://github.com/ashcoft/psa-tool/commit/7788d06fda8e52ed6116d610fd5b38e2041768a4))
+
 ## [1.9.4](https://github.com/ashcoft/psa-tool/compare/v1.9.3...v1.9.4) (2026-12-12)
 
 ### Bug Fixes
