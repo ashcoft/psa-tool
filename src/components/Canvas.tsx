@@ -12,7 +12,7 @@ import {
 import { IECSymbolType, Line, PowerFlowResult, PowerSystem, Transformer } from '@/types';
 import type { FaultStudyResult } from '@/lib/fault';
 import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpointHandles,
-  orthogonalPath, removeWaypoint, vertexHandles,
+  orthogonalPath, removeWaypoint, straightPath, vertexHandles,
   insertWaypointAt, insertionIndexForRoute } from '@/lib/routing';
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
@@ -96,6 +96,8 @@ interface TransformerMarkerOptions {
 }
 
 const GRID_UNIT = 100;
+/** Distance, in grid units, within which the rubber band snaps to a bus port. */
+const SNAP_PORT_RADIUS = 22 / GRID_UNIT; // matches the bus click radius
 const SNAP = 0.4;
 const BUS_HALF_WIDTH = 34;
 const MIN_SCALE = 0.2;
@@ -251,6 +253,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   const [size, setSize] = useState({ width: 800, height: 600 });
   const [hover, setHover] = useState<Selection>({ type: null, id: null });
   const [connectFrom, setConnectFrom] = useState<string | null>(null);
+  // While connecting, Tab (or Shift) flips the rubber band between orthogonal and straight.
+  const [previewMode, setPreviewMode] = useState<'orthogonal' | 'straight'>('orthogonal');
   const [cursorWorld, setCursorWorld] = useState<{ x: number; y: number } | null>(null);
   const [dropActive, setDropActive] = useState(false);
   const [marquee, setMarquee] = useState<MarqueeState | null>(null);
@@ -298,6 +302,26 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     }
     return null;
   };
+  useEffect(() => {
+    if (!connectFrom) {
+      setPreviewMode('orthogonal');
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if (event.key === 'Tab') {
+        // Only when the diagram owns focus, otherwise Tab would break keyboard
+        // navigation out of the canvas.
+        if (document.activeElement !== canvasRef.current) return;
+        event.preventDefault();
+        setPreviewMode(mode => (mode === 'orthogonal' ? 'straight' : 'orthogonal'));
+      } else if (event.key === 'Shift') {
+        setPreviewMode(mode => (mode === 'orthogonal' ? 'straight' : 'orthogonal'));
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [connectFrom]);
 
   const toWorld = useCallback(
     (clientX: number, clientY: number) => {
@@ -715,13 +739,38 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         ctx.setLineDash([6 / scale, 4 / scale]);
         ctx.strokeStyle = '#2563eb';
         ctx.lineWidth = 1.6 / Math.max(0.6, scale);
-        const target = { x: cursorWorld.x / GRID_UNIT, y: cursorWorld.y / GRID_UNIT };
-        const start = anchorPoint(from, 0.5, target);
-        const preview = orthogonalPath(start, target);
+        const raw = { x: cursorWorld.x / GRID_UNIT, y: cursorWorld.y / GRID_UNIT };
+        // Snap the rubber band to a bus port when the cursor is close enough, and
+        // ring that port so the target is obvious before the click lands.
+        let snapped: typeof raw = raw;
+        let snapBus: typeof from | undefined;
+        let bestDistance = SNAP_PORT_RADIUS;
+        for (const bus of system.buses) {
+          if (bus.id === connectFrom) continue;
+          const distance = Math.hypot(bus.x - raw.x, bus.y - raw.y);
+          if (distance <= bestDistance) {
+            bestDistance = distance;
+            snapBus = bus;
+          }
+        }
+        if (snapBus) snapped = { x: snapBus.x, y: snapBus.y };
+        const start = anchorPoint(from, 0.5, snapped);
+        const end = snapBus ? anchorPoint(snapBus, 0.5, start) : snapped;
+        const preview = previewMode === 'straight'
+          ? straightPath(start, end)
+          : orthogonalPath(start, end);
         ctx.beginPath();
         ctx.moveTo(preview[0].x * GRID_UNIT, preview[0].y * GRID_UNIT);
         for (const point of preview.slice(1)) ctx.lineTo(point.x * GRID_UNIT, point.y * GRID_UNIT);
         ctx.stroke();
+        if (snapBus) {
+          ctx.setLineDash([]);
+          ctx.strokeStyle = '#22c55e';
+          ctx.lineWidth = 2 / Math.max(0.6, scale);
+          ctx.beginPath();
+          ctx.arc(end.x * GRID_UNIT, end.y * GRID_UNIT, 9 / Math.max(0.6, scale), 0, Math.PI * 2);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }
@@ -1159,6 +1208,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   }, [
     busById,
     connectFrom,
+    previewMode,
     cursorWorld,
     faultResults,
     hover,
@@ -1555,7 +1605,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     <div ref={wrapRef} className="relative h-full w-full overflow-hidden bg-white" data-testid="canvas">
       <canvas
         ref={canvasRef}
-        className="block"
+        className="block outline-none"
+        tabIndex={0}
         style={{ cursor }}
         title="Drag buses and components to reposition them. Hold Alt to bypass grid snap."
         onMouseDown={handleMouseDown}
