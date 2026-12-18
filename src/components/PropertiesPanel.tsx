@@ -164,6 +164,54 @@ function CheckInput({ value, onChange }: { value: boolean; onChange: (value: boo
   );
 }
 
+function RoutingSection<T extends Line | Transformer>({
+  branch,
+  onChange,
+}: {
+  branch: T;
+  onChange: (next: T) => void;
+}) {
+  const clamp = (value: number) => Math.min(1, Math.max(0, value));
+  return (
+    <Section title="Routing">
+      <Row label="Mode">
+        <SelectInput
+          value={branch.routingMode ?? 'orthogonal'}
+          options={[
+            { value: 'orthogonal', label: 'Orthogonal' },
+            { value: 'straight', label: 'Straight' },
+          ]}
+          onChange={value => onChange({ ...branch, routingMode: value })}
+        />
+      </Row>
+      <Row label="From anchor">
+        <NumberInput
+          value={branch.fromAnchor ?? 0.5}
+          step={0.05}
+          onChange={value => onChange({ ...branch, fromAnchor: clamp(value) })}
+        />
+      </Row>
+      <Row label="To anchor">
+        <NumberInput
+          value={branch.toAnchor ?? 0.5}
+          step={0.05}
+          onChange={value => onChange({ ...branch, toAnchor: clamp(value) })}
+        />
+      </Row>
+      <Row label="Bends">
+        <span className="text-[11px] text-slate-500">{branch.waypoints?.length ?? 0}</span>
+      </Row>
+      <button
+        type="button"
+        className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
+        onClick={() => onChange({ ...branch, ...RESET_ROUTING, waypoints: [] })}
+      >
+        Reset route
+      </button>
+    </Section>
+  );
+}
+
 export default function PropertiesPanel({
   system,
   selection,
@@ -427,42 +475,7 @@ export default function PropertiesPanel({
                 <Row label="Rating (MVA)"><NumberInput value={line.rating} step={1} onChange={value => update({ ...line, rating: value })} /></Row>
                 <Row label="Length (km)"><NumberInput value={line.length ?? 0} step={0.1} onChange={value => update({ ...line, length: value })} /></Row>
               </Section>
-              <Section title="Routing">
-                <Row label="Mode">
-                  <SelectInput
-                    value={line.routingMode ?? 'orthogonal'}
-                    options={[
-                      { value: 'orthogonal', label: 'Orthogonal' },
-                      { value: 'straight', label: 'Straight' },
-                    ]}
-                    onChange={value => update({ ...line, routingMode: value })}
-                  />
-                </Row>
-                <Row label="From anchor">
-                  <NumberInput
-                    value={line.fromAnchor ?? 0.5}
-                    step={0.05}
-                    onChange={value => update({ ...line, fromAnchor: Math.min(1, Math.max(0, value)) })}
-                  />
-                </Row>
-                <Row label="To anchor">
-                  <NumberInput
-                    value={line.toAnchor ?? 0.5}
-                    step={0.05}
-                    onChange={value => update({ ...line, toAnchor: Math.min(1, Math.max(0, value)) })}
-                  />
-                </Row>
-                <Row label="Bends">
-                  <span className="text-[11px] text-slate-500">{line.waypoints?.length ?? 0}</span>
-                </Row>
-                <button
-                  type="button"
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
-                  onClick={() => update({ ...line, ...RESET_ROUTING, waypoints: [] })}
-                >
-                  Reset route
-                </button>
-              </Section>
+              <RoutingSection branch={line} onChange={update} />
               {lineResults && (
                 <Section title="Load Flow Results">
                   <ResultRow label="P from" value={`${lineResults.pFrom.toFixed(2)} MW`} />
@@ -508,42 +521,7 @@ export default function PropertiesPanel({
                 <Row label="V high (kV)"><NumberInput value={txf.vhigh ?? 0} step={0.1} onChange={value => update({ ...txf, vhigh: value })} /></Row>
                 <Row label="V low (kV)"><NumberInput value={txf.vlow ?? 0} step={0.1} onChange={value => update({ ...txf, vlow: value })} /></Row>
               </Section>
-              <Section title="Routing">
-                <Row label="Mode">
-                  <SelectInput
-                    value={txf.routingMode ?? 'orthogonal'}
-                    options={[
-                      { value: 'orthogonal', label: 'Orthogonal' },
-                      { value: 'straight', label: 'Straight' },
-                    ]}
-                    onChange={value => update({ ...txf, routingMode: value })}
-                  />
-                </Row>
-                <Row label="From anchor">
-                  <NumberInput
-                    value={txf.fromAnchor ?? 0.5}
-                    step={0.05}
-                    onChange={value => update({ ...txf, fromAnchor: Math.min(1, Math.max(0, value)) })}
-                  />
-                </Row>
-                <Row label="To anchor">
-                  <NumberInput
-                    value={txf.toAnchor ?? 0.5}
-                    step={0.05}
-                    onChange={value => update({ ...txf, toAnchor: Math.min(1, Math.max(0, value)) })}
-                  />
-                </Row>
-                <Row label="Bends">
-                  <span className="text-[11px] text-slate-500">{txf.waypoints?.length ?? 0}</span>
-                </Row>
-                <button
-                  type="button"
-                  className="mt-1 w-full rounded border border-slate-300 px-2 py-1 text-[11px] text-slate-700 hover:bg-slate-100"
-                  onClick={() => update({ ...txf, ...RESET_ROUTING, waypoints: [] })}
-                >
-                  Reset route
-                </button>
-              </Section>
+              <RoutingSection branch={txf} onChange={update} />
             </>
           );
         })()}
