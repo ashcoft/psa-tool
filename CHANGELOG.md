@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+# [1.13.0](https://github.com/ashcoft/psa-tool/compare/v1.12.0...v1.13.0) (2026-12-18)
+
+### Bug Fixes
+
+* **sld:** address review findings on connect mode and splitting ([016fdfa](https://github.com/ashcoft/psa-tool/commit/016fdfa9934b0d5cbf00d60d47bce11e835adc5c))
+
+### Features
+
+* **sld:** connect-mode toggle, port snapping and mid-line splitting ([a270880](https://github.com/ashcoft/psa-tool/commit/a270880d3e0a67b2cb445c84ca268e0440b7e9e5))
+
 # [1.12.0](https://github.com/ashcoft/psa-tool/compare/v1.11.0...v1.12.0) (2026-12-18)
 
 ### Bug Fixes
