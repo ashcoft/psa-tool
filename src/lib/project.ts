@@ -3,6 +3,7 @@
  */
 
 import { PowerSystem, Bus, Line, Transformer, Generator, Load, Shunt, GenericComponent, ComponentCategory } from '@/types';
+import { normalizeRouting } from './routing';
 
 export const PROJECT_VERSION = 1;
 export const PROJECT_APPLICATION = 'psa';
@@ -156,6 +157,7 @@ export function normalizeSystem(input: unknown): PowerSystem {
       active: source.active !== false,
       symbol: source.symbol,
       lineType: source.lineType,
+      ...normalizeRouting(source, source.routingMode === undefined),
     };
   }).filter(line => busIds.has(line.fromBus) && busIds.has(line.toBus));
 
@@ -177,6 +179,7 @@ export function normalizeSystem(input: unknown): PowerSystem {
       connection: source.connection,
       active: source.active !== false,
       symbol: source.symbol,
+      ...normalizeRouting(source, source.routingMode === undefined),
     };
   }).filter(txf => busIds.has(txf.fromBus) && busIds.has(txf.toBus));
 
@@ -250,6 +253,7 @@ export function normalizeSystem(input: unknown): PowerSystem {
       y: toNumber(source.y, 0),
       properties: source.properties && typeof source.properties === 'object' ? source.properties : {},
       active: source.active !== false,
+      ...normalizeRouting(source, source.routingMode === undefined),
     };
   });
 

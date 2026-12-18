@@ -19,6 +19,8 @@ export interface Bus {
   region: number;
   x: number;            // Graphical position
   y: number;            // Graphical position
+  /** Busbar orientation, used to route branches perpendicular to it. */
+  orientation?: 'horizontal' | 'vertical';
   active: boolean;
   symbol?: IECSymbolType;  // IEC symbol chosen from the catalog
   // Extended properties
@@ -32,7 +34,23 @@ export interface Bus {
 
 export type BusType = 'slack' | 'pv' | 'pq' | 'isolated';
 
-export interface Line {
+export type RoutingMode = 'straight' | 'orthogonal';
+
+export interface RoutePoint {
+  x: number;
+  y: number;
+}
+
+/** Branch routing shared by lines, transformers and branch-like components. */
+export interface BranchRouting {
+  routingMode?: RoutingMode;
+  waypoints?: RoutePoint[];
+  /** Normalised 0..1 offset along the busbar where the branch attaches. */
+  fromAnchor?: number;
+  toAnchor?: number;
+}
+
+export interface Line extends BranchRouting {
   id: string;
   name?: string;
   fromBus: string;
@@ -52,7 +70,7 @@ export interface Line {
 
 export type LineType = 'overhead' | 'underground' | 'cable' | 'tunnel';
 
-export interface Transformer {
+export interface Transformer extends BranchRouting {
   id: string;
   name?: string;
   fromBus: string;
@@ -140,7 +158,7 @@ export interface Area {
 
 export type ComponentCategory = 'AC' | 'DC' | 'Instrument' | 'Control' | 'Other';
 
-export interface GenericComponent {
+export interface GenericComponent extends BranchRouting {
   id: string;
   type: string;                 // catalog id
   category: ComponentCategory;

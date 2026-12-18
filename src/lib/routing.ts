@@ -1,0 +1,178 @@
+import type {
+  BranchRouting,
+  Bus,
+  GenericComponent,
+  Line,
+  PowerSystem,
+  RoutePoint,
+  RoutingMode,
+  Transformer,
+} from '@/types';
+
+/** New branches route orthogonally; files written before routing existed keep straight lines. */
+export const DEFAULT_ROUTING_MODE: RoutingMode = 'orthogonal';
+
+/** Half extent of a bus symbol in grid units, used to place anchor points on its edge. */
+export const BUS_HALF_EXTENT = 0.5;
+
+export interface BranchGeometry {
+  routingMode: RoutingMode;
+  waypoints: RoutePoint[];
+  fromAnchor: number;
+  toAnchor: number;
+}
+
+function clampAnchor(value: unknown, fallback = 0.5): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return Math.min(1, Math.max(0, n));
+}
+
+function isPoint(value: unknown): value is RoutePoint {
+  const p = value as RoutePoint | null;
+  return !!p && typeof p === 'object' && Number.isFinite(p.x) && Number.isFinite(p.y);
+}
+
+/**
+ * Normalise the routing fields of a branch.
+ *
+ * `legacy` marks a branch loaded from a file that predates routing: such a
+ * branch keeps `straight` so opening an old project does not reshuffle the
+ * drawing. New branches get {@link DEFAULT_ROUTING_MODE}.
+ */
+export function normalizeRouting(
+  source: Partial<BranchRouting> | undefined,
+  legacy: boolean,
+): BranchGeometry {
+  const mode: RoutingMode =
+    source?.routingMode === 'orthogonal' || source?.routingMode === 'straight'
+      ? source.routingMode
+      : legacy
+        ? 'straight'
+        : DEFAULT_ROUTING_MODE;
+
+  const waypoints = Array.isArray(source?.waypoints)
+    ? source!.waypoints!.filter(isPoint).map((p) => ({ x: p.x, y: p.y }))
+    : [];
+
+  return {
+    routingMode: mode,
+    waypoints,
+    fromAnchor: clampAnchor(source?.fromAnchor),
+    toAnchor: clampAnchor(source?.toAnchor),
+  };
+}
+
+/** Evenly spaced anchors so parallel branches do not stack on one point. */
+export function distributeAnchors(count: number): number[] {
+  if (!Number.isFinite(count) || count <= 0) return [];
+  return Array.from({ length: Math.floor(count) }, (_, i) => (i + 1) / (count + 1));
+}
+
+/** Drop consecutive duplicate points so paths stay clean. */
+function dedupe(points: RoutePoint[]): RoutePoint[] {
+  const out: RoutePoint[] = [];
+  for (const p of points) {
+    const last = out[out.length - 1];
+    if (!last || Math.abs(last.x - p.x) > 1e-9 || Math.abs(last.y - p.y) > 1e-9) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * Point on the bus edge where a branch attaches.
+ *
+ * A horizontal busbar takes branches off its top or bottom edge, a vertical one
+ * off its left or right edge, so the first segment always leaves perpendicular
+ * to the bar. `anchor` slides along the bar (0 = start, 1 = end).
+ */
+export function anchorPoint(bus: Bus, anchor: number, towards: RoutePoint): RoutePoint {
+  const t = clampAnchor(anchor);
+  const horizontal = (bus.orientation ?? 'horizontal') === 'horizontal';
+  const offset = (t - 0.5) * 2 * BUS_HALF_EXTENT;
+  if (horizontal) {
+    return {
+      x: bus.x + offset,
+      y: bus.y + (towards.y >= bus.y ? BUS_HALF_EXTENT : -BUS_HALF_EXTENT),
+    };
+  }
+  return {
+    x: bus.x + (towards.x >= bus.x ? BUS_HALF_EXTENT : -BUS_HALF_EXTENT),
+    y: bus.y + offset,
+  };
+}
+
+/**
+ * Manhattan polyline from `from` to `to`.
+ *
+ * Interior waypoints are honoured as corners: each leg moves horizontally then
+ * vertically, which keeps every segment axis-aligned.
+ */
+export function orthogonalPath(
+  from: RoutePoint,
+  to: RoutePoint,
+  waypoints: RoutePoint[] = [],
+): RoutePoint[] {
+  const points: RoutePoint[] = [from];
+  let current = from;
+  for (const stop of [...waypoints, to]) {
+    if (Math.abs(stop.x - current.x) > 1e-9 && Math.abs(stop.y - current.y) > 1e-9) {
+      points.push({ x: stop.x, y: current.y });
+    }
+    points.push({ x: stop.x, y: stop.y });
+    current = stop;
+  }
+  return dedupe(points);
+}
+
+/** Straight polyline through the waypoints, for the CAD-style direct route. */
+export function straightPath(
+  from: RoutePoint,
+  to: RoutePoint,
+  waypoints: RoutePoint[] = [],
+): RoutePoint[] {
+  return dedupe([from, ...waypoints, to]);
+}
+
+export type RoutableBranch = Pick<
+  Line | Transformer | GenericComponent,
+  'fromBus' | 'toBus' | 'routingMode' | 'waypoints' | 'fromAnchor' | 'toAnchor'
+>;
+
+/**
+ * Resolve the polyline drawn for a branch.
+ *
+ * Only the terminal segments are recomputed from the bus positions, so dragging
+ * a bus keeps every interior waypoint where the user put it.
+ */
+export function buildBranchRoute(
+  system: Pick<PowerSystem, 'buses'>,
+  branch: RoutableBranch,
+): RoutePoint[] {
+  if (!branch.fromBus || !branch.toBus) return [];
+  const buses = new Map(system.buses.map((bus) => [bus.id, bus]));
+  const fromBus = buses.get(branch.fromBus);
+  const toBus = buses.get(branch.toBus);
+  if (!fromBus || !toBus) return [];
+
+  const geometry = normalizeRouting(branch, false);
+  const from = anchorPoint(fromBus, geometry.fromAnchor, toBus);
+  const to = anchorPoint(toBus, geometry.toAnchor, fromBus);
+
+  return geometry.routingMode === 'orthogonal'
+    ? orthogonalPath(from, to, geometry.waypoints)
+    : straightPath(from, to, geometry.waypoints);
+}
+
+/**
+ * Anchors for every branch leaving one busbar, in the order given.
+ *
+ * Explicit anchors win; the rest are spread evenly so parallel feeders stay
+ * readable instead of converging on the bus centre.
+ */
+export function assignBusbarAnchors(branches: RoutableBranch[], side: 'from' | 'to'): number[] {
+  const slots = distributeAnchors(branches.length);
+  return branches.map((branch, index) => {
+    const explicit = side === 'from' ? branch.fromAnchor : branch.toAnchor;
+    return typeof explicit === 'number' && Number.isFinite(explicit) ? clampAnchor(explicit) : slots[index];
+  });
+}
