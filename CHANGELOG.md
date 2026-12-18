@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+# [1.11.0](https://github.com/ashcoft/psa-tool/compare/v1.10.0...v1.11.0) (2026-12-18)
+
+### Features
+
+* **sld:** route branches through the canvas and expose routing controls ([8127a0d](https://github.com/ashcoft/psa-tool/commit/8127a0deae375f880f4539d72da4548aa754a082))
+
 # [1.10.0](https://github.com/ashcoft/psa-tool/compare/v1.9.4...v1.10.0) (2026-12-18)
 
 ### Features
