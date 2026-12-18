@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+# [1.12.0](https://github.com/ashcoft/psa-tool/compare/v1.11.0...v1.12.0) (2026-12-18)
+
+### Bug Fixes
+
+* **sld:** address review findings on the bend handles ([19e96ae](https://github.com/ashcoft/psa-tool/commit/19e96ae12ae00f9deb50db272e5e9b8e2c9db1eb))
+
+### Features
+
+* **sld:** draggable bend handles on the diagram ([ad8ce6b](https://github.com/ashcoft/psa-tool/commit/ad8ce6bdba76f3a6c4c3b97618401c4bc99319e8))
+
 # [1.11.0](https://github.com/ashcoft/psa-tool/compare/v1.10.0...v1.11.0) (2026-12-18)
 
 ### Features
