@@ -93,7 +93,7 @@ interface TransformerMarkerOptions {
 
 const GRID_UNIT = 100;
 /** Distance, in grid units, within which the rubber band snaps to a bus port. */
-const SNAP_PORT_RADIUS = 0.75;
+const SNAP_PORT_RADIUS = 22 / GRID_UNIT; // matches the bus click radius
 const SNAP = 0.4;
 const BUS_HALF_WIDTH = 34;
 const MIN_SCALE = 0.2;
@@ -268,8 +268,13 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
-      if (event.key === 'Tab' || event.key === 'Shift') {
-        if (event.key === 'Tab') event.preventDefault();
+      if (event.key === 'Tab') {
+        // Only when the diagram owns focus, otherwise Tab would break keyboard
+        // navigation out of the canvas.
+        if (document.activeElement !== canvasRef.current) return;
+        event.preventDefault();
+        setPreviewMode(mode => (mode === 'orthogonal' ? 'straight' : 'orthogonal'));
+      } else if (event.key === 'Shift') {
         setPreviewMode(mode => (mode === 'orthogonal' ? 'straight' : 'orthogonal'));
       }
     };
@@ -1489,7 +1494,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     <div ref={wrapRef} className="relative h-full w-full overflow-hidden bg-white" data-testid="canvas">
       <canvas
         ref={canvasRef}
-        className="block"
+        className="block outline-none"
+        tabIndex={0}
         style={{ cursor }}
         title="Drag buses and components to reposition them. Hold Alt to bypass grid snap."
         onMouseDown={handleMouseDown}
