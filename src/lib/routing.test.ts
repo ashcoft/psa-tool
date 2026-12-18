@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assignBusbarAnchors,
+  anchorPoint,
+  buildBranchRoute,
+  DEFAULT_ROUTING_MODE,
+  distributeAnchors,
+  normalizeRouting,
+  orthogonalPath,
+  straightPath,
+} from './routing';
+import { normalizeSystem } from './project';
+import type { Bus } from '@/types';
+
+function bus(id: string, x: number, y: number, orientation?: 'horizontal' | 'vertical'): Bus {
+  return {
+    id,
+    name: id,
+    type: 'pq',
+    voltage: 1,
+    angle: 0,
+    vmin: 0.9,
+    vmax: 1.1,
+    area: 1,
+    region: 1,
+    x,
+    y,
+    orientation,
+    active: true,
+  };
+}
+
+const isAxisAligned = (points: { x: number; y: number }[]) =>
+  points.every((p, i) => {
+    if (i === 0) return true;
+    const prev = points[i - 1];
+    return Math.abs(prev.x - p.x) < 1e-9 || Math.abs(prev.y - p.y) < 1e-9;
+  });
+
+describe('normalizeRouting', () => {
+  it('keeps legacy branches straight so old projects look unchanged', () => {
+    const geometry = normalizeRouting(undefined, true);
+    expect(geometry.routingMode).toBe('straight');
+    expect(geometry.waypoints).toEqual([]);
+    expect(geometry.fromAnchor).toBe(0.5);
+  });
+
+  it('defaults new branches to orthogonal', () => {
+    expect(normalizeRouting(undefined, false).routingMode).toBe(DEFAULT_ROUTING_MODE);
+    expect(DEFAULT_ROUTING_MODE).toBe('orthogonal');
+  });
+
+  it('honours an explicit mode', () => {
+    expect(normalizeRouting({ routingMode: 'straight' }, false).routingMode).toBe('straight');
+    expect(normalizeRouting({ routingMode: 'orthogonal' }, true).routingMode).toBe('orthogonal');
+  });
+
+  it('clamps anchors into 0..1 and drops malformed waypoints', () => {
+    const geometry = normalizeRouting(
+      { fromAnchor: -3, toAnchor: 9, waypoints: [{ x: 1, y: 2 }, { x: Number.NaN, y: 0 }] as never },
+      false,
+    );
+    expect(geometry.fromAnchor).toBe(0);
+    expect(geometry.toAnchor).toBe(1);
+    expect(geometry.waypoints).toEqual([{ x: 1, y: 2 }]);
+  });
+});
+
+describe('distributeAnchors', () => {
+  it('spreads branches evenly along the bar', () => {
+    expect(distributeAnchors(3)).toEqual([0.25, 0.5, 0.75]);
+    expect(distributeAnchors(1)).toEqual([0.5]);
+    expect(distributeAnchors(0)).toEqual([]);
+  });
+});
+
+describe('anchorPoint', () => {
+  it('leaves a horizontal busbar perpendicular to it', () => {
+    const b = bus('b1', 10, 10);
+    expect(anchorPoint(b, 0.5, { x: 10, y: 20 }).y).toBeGreaterThan(10);
+    expect(anchorPoint(b, 0.5, { x: 10, y: 0 }).y).toBeLessThan(10);
+  });
+
+  it('leaves a vertical busbar on its side', () => {
+    const b = bus('b1', 10, 10, 'vertical');
+    expect(anchorPoint(b, 0.5, { x: 20, y: 10 }).x).toBeGreaterThan(10);
+    expect(anchorPoint(b, 0.5, { x: 0, y: 10 }).x).toBeLessThan(10);
+  });
+
+  it('slides the anchor along the bar', () => {
+    const b = bus('b1', 10, 10);
+    const start = anchorPoint(b, 0, { x: 10, y: 20 });
+    const end = anchorPoint(b, 1, { x: 10, y: 20 });
+    expect(start.x).toBeLessThan(end.x);
+    expect(start.y).toBe(end.y);
+  });
+});
+
+describe('paths', () => {
+  it('produces axis-aligned segments', () => {
+    const points = orthogonalPath({ x: 0, y: 0 }, { x: 10, y: 6 });
+    expect(isAxisAligned(points)).toBe(true);
+    expect(points[0]).toEqual({ x: 0, y: 0 });
+    expect(points[points.length - 1]).toEqual({ x: 10, y: 6 });
+  });
+
+  it('routes through interior waypoints without diagonal segments', () => {
+    const points = orthogonalPath({ x: 0, y: 0 }, { x: 10, y: 10 }, [{ x: 5, y: 5 }]);
+    expect(points).toContainEqual({ x: 5, y: 5 });
+    expect(isAxisAligned(points)).toBe(true);
+  });
+
+  it('keeps a straight route through its waypoints', () => {
+    const points = straightPath({ x: 0, y: 0 }, { x: 10, y: 10 }, [{ x: 5, y: 5 }]);
+    expect(points).toEqual([
+      { x: 0, y: 0 },
+      { x: 5, y: 5 },
+      { x: 10, y: 10 },
+    ]);
+  });
+});
+
+describe('buildBranchRoute', () => {
+  const system = { buses: [bus('a', 0, 0), bus('b', 10, 0)] };
+
+  it('returns nothing when a terminal bus is missing', () => {
+    expect(buildBranchRoute(system, { fromBus: 'a', toBus: 'ghost' })).toEqual([]);
+  });
+
+  it('routes orthogonally by default and straight when asked', () => {
+    const ortho = buildBranchRoute(system, { fromBus: 'a', toBus: 'b', routingMode: 'orthogonal' });
+    const straight = buildBranchRoute(system, { fromBus: 'a', toBus: 'b', routingMode: 'straight' });
+    expect(isAxisAligned(ortho)).toBe(true);
+    expect(straight.length).toBe(2);
+  });
+
+  it('preserves interior waypoints, recomputing only the terminal segments', () => {
+    const branch = {
+      fromBus: 'a',
+      toBus: 'b',
+      routingMode: 'orthogonal' as const,
+      waypoints: [{ x: 5, y: 4 }],
+    };
+    const before = buildBranchRoute(system, branch);
+    expect(before).toContainEqual({ x: 5, y: 4 });
+
+    const moved = { buses: [bus('a', 0, 6), bus('b', 10, 0)] };
+    const after = buildBranchRoute(moved, branch);
+    expect(after).toContainEqual({ x: 5, y: 4 });
+    expect(isAxisAligned(after)).toBe(true);
+  });
+});
+
+describe('assignBusbarAnchors', () => {
+  it('keeps explicit anchors and spreads the rest', () => {
+    const anchors = assignBusbarAnchors(
+      [{ fromBus: 'a', toBus: 'b' }, { fromBus: 'a', toBus: 'c', fromAnchor: 0.9 }, { fromBus: 'a', toBus: 'd' }],
+      'from',
+    );
+    expect(anchors[1]).toBe(0.9);
+    expect(anchors[0]).toBeCloseTo(0.25);
+    expect(anchors[2]).toBeCloseTo(0.75);
+  });
+});
+
+describe('project migration', () => {
+  const base = {
+    name: 'legacy',
+    baseMVA: 100,
+    baseFreq: 50,
+    buses: [
+      { id: 'a', name: 'A', type: 'slack', x: 0, y: 0 },
+      { id: 'b', name: 'B', type: 'pq', x: 5, y: 0 },
+    ],
+    lines: [{ id: 'l1', fromBus: 'a', toBus: 'b' }],
+    transformers: [{ id: 't1', fromBus: 'a', toBus: 'b' }],
+    generators: [],
+    loads: [],
+  };
+
+  it('loads a pre-routing file as straight lines', () => {
+    const system = normalizeSystem(base);
+    expect(system.lines[0].routingMode).toBe('straight');
+    expect(system.transformers[0].routingMode).toBe('straight');
+    expect(system.lines[0].waypoints).toEqual([]);
+  });
+
+  it('keeps orthogonal routing and waypoints when present', () => {
+    const system = normalizeSystem({
+      ...base,
+      lines: [
+        {
+          id: 'l1',
+          fromBus: 'a',
+          toBus: 'b',
+          routingMode: 'orthogonal',
+          waypoints: [{ x: 2, y: 3 }],
+          fromAnchor: 0.25,
+        },
+      ],
+    });
+    expect(system.lines[0].routingMode).toBe('orthogonal');
+    expect(system.lines[0].waypoints).toEqual([{ x: 2, y: 3 }]);
+    expect(system.lines[0].fromAnchor).toBe(0.25);
+  });
+});
