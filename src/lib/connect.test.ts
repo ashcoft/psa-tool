@@ -16,6 +16,11 @@ describe('nearest bus in radius', () => {
     expect(nearestBusInRadius([{ id: 'b', x: 0, y: 0 }], { x: 22, y: 0 }, 22, 1)).toEqual({ type: 'bus', id: 'b' });
   });
 
+  it('skips the source bus, like the preview', () => {
+    expect(nearestBusInRadius(buses, { x: 5, y: 0 }, 40, 100, 'far')).toEqual({ type: 'bus', id: 'near' });
+    expect(nearestBusInRadius([{ id: 'only', x: 0, y: 0 }], { x: 0, y: 0 }, 22, 1, 'only')).toBeNull();
+  });
+
   it('returns null when every bus is outside the radius', () => {
     expect(nearestBusInRadius([{ id: 'b', x: 0, y: 0 }], { x: 23, y: 0 }, 22, 1)).toBeNull();
     expect(nearestBusInRadius([], { x: 0, y: 0 }, 22, 1)).toBeNull();

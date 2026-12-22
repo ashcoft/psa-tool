@@ -1240,8 +1240,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
    * steal the click that was aimed at the highlighted bus.
    */
   const busHitAt = useCallback(
-    (worldX: number, worldY: number, radius = BUS_CLICK_RADIUS): Selection =>
-      nearestBusInRadius(system.buses, { x: worldX, y: worldY }, radius, GRID_UNIT) ?? EMPTY_HIT,
+    (worldX: number, worldY: number, radius = BUS_CLICK_RADIUS, excludeId?: string): Selection =>
+      nearestBusInRadius(system.buses, { x: worldX, y: worldY }, radius, GRID_UNIT, excludeId) ?? EMPTY_HIT,
     [system.buses]
   );
 
@@ -1440,8 +1440,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       // With a source armed the ring decides: only the ringed bus is a target. Before
       // that there is no ring, so the normal hit order applies and a device under the
       // cursor is not mistaken for the bus behind it.
+      // The source bus is skipped, exactly like the preview: otherwise clicking near it
+      // cancels a connection the ring is showing on a different bus.
       const hit = connectFrom
-        ? pickConnectTarget(busHitAt(world.x, world.y, BUS_SNAP_RADIUS), hitTest(world.x, world.y), EMPTY_HIT)
+        ? pickConnectTarget(busHitAt(world.x, world.y, BUS_SNAP_RADIUS, connectFrom), hitTest(world.x, world.y), EMPTY_HIT)
         : hitTest(world.x, world.y);
       const connect = decideConnectClick(tool, connectFrom, hit);
       if (connect.action === 'start') {

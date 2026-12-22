@@ -30,11 +30,13 @@ export function nearestBusInRadius(
   buses: { id: string; x: number; y: number }[],
   point: { x: number; y: number },
   radius: number,
-  gridUnit = 1
+  gridUnit = 1,
+  excludeId?: string
 ): { type: 'bus'; id: string } | null {
   let best: { type: 'bus'; id: string } | null = null;
   let bestDistance = radius;
   for (const bus of buses) {
+    if (bus.id === excludeId) continue;
     const distance = Math.hypot(bus.x * gridUnit - point.x, bus.y * gridUnit - point.y);
     if (distance <= bestDistance) {
       bestDistance = distance;
