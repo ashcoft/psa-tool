@@ -17,6 +17,7 @@ import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpoint
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
+import { decideConnectClick } from '@/lib/connect';
 import { getSymbol, renderSymbol } from '@/lib/symbols';
 
 export type CanvasTool = 'select' | 'pan' | 'line' | 'transformer';
@@ -43,6 +44,7 @@ interface CanvasProps {
   showFlowOverlay: boolean;
   onSelect: (selection: Selection, additive?: boolean) => void;
   onElementClick?: (selection: Selection) => void;
+  onConnectNotice?: (message: string) => void;
   onSelectMany: (selections: Selection[], additive?: boolean) => void;
   onMoveStart: () => void;
   onMoveEnd: () => void;
@@ -231,6 +233,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     showFlowOverlay,
     onSelect,
     onElementClick,
+  onConnectNotice,
     onSelectMany,
     onMoveStart,
     onMoveEnd,
@@ -1311,20 +1314,6 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     [busById, system]
   );
 
-  const handleConnectClick = (hit: Selection) => {
-    if (!hit.id) return;
-    if (!connectFrom) {
-      setConnectFrom(hit.id);
-      onSelect(hit);
-      onElementClick?.(hit);
-    } else if (connectFrom !== hit.id) {
-      onBranchConnect(connectFrom, hit.id);
-      setConnectFrom(null);
-    } else {
-      setConnectFrom(null);
-    }
-  };
-
   const selectedSet = new Set(selections.map(selectionKey));
 
   const originForSelection = (item: Selection): MoveOrigin | null => {
@@ -1455,8 +1444,21 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
 
     const hit = hitTest(world.x, world.y);
 
-    if ((tool === 'line' || tool === 'transformer') && hit.type === 'bus' && hit.id) {
-      handleConnectClick(hit);
+    const connect = decideConnectClick(tool, connectFrom, hit);
+    if (connect.action !== 'ignore') {
+      if (connect.action === 'start') {
+        setConnectFrom(connect.from);
+        onSelect(hit);
+        onElementClick?.(hit);
+      } else if (connect.action === 'finish') {
+        onBranchConnect(connect.from, connect.to);
+        setConnectFrom(null);
+      } else {
+        // The gesture owns the click: cancel or reject without dragging what is under
+        // the cursor, and say why so the click does not look swallowed.
+        onConnectNotice?.(connect.message);
+        setConnectFrom(null);
+      }
       return;
     }
 
