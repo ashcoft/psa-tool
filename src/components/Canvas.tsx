@@ -1233,6 +1233,22 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     draw();
   }, [draw]);
 
+  /**
+   * Buses only. The connect gesture uses it so a device drawn next to a bus cannot
+   * steal the click that was aimed at the highlighted bus.
+   */
+  const busHitAt = useCallback(
+    (worldX: number, worldY: number): Selection => {
+      for (const bus of system.buses) {
+        if (Math.hypot(worldX - bus.x * GRID_UNIT, worldY - bus.y * GRID_UNIT) < 34) {
+          return { type: 'bus', id: bus.id };
+        }
+      }
+      return { type: null, id: null };
+    },
+    [system.buses]
+  );
+
   const hitTest = useCallback(
     (worldX: number, worldY: number): Selection => {
       for (const device of deviceHitsRef.current) {
@@ -1270,11 +1286,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
       }
 
-      for (const bus of system.buses) {
-        if (Math.hypot(worldX - bus.x * GRID_UNIT, worldY - bus.y * GRID_UNIT) < 34) {
-          return { type: 'bus', id: bus.id };
-        }
-      }
+      const busHit = busHitAt(worldX, worldY);
+      if (busHit.id) return busHit;
       for (const line of system.lines) {
         const from = busById.get(line.fromBus);
         const to = busById.get(line.toBus);
@@ -1311,7 +1324,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       }
       return { type: null, id: null };
     },
-    [busById, system]
+    [busById, busHitAt, system]
   );
 
   const selectedSet = new Set(selections.map(selectionKey));
@@ -1425,6 +1438,27 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const world = toWorld(event.clientX, event.clientY);
 
+    // The connect gesture comes first: a bend handle on a selected branch must not
+    // swallow the click that was meant to finish or cancel the connection.
+    if (tool === 'line' || tool === 'transformer') {
+      const busHit = busHitAt(world.x, world.y);
+      const hit = busHit.id ? busHit : hitTest(world.x, world.y);
+      const connect = decideConnectClick(tool, connectFrom, hit);
+      if (connect.action === 'start') {
+        setConnectFrom(connect.from);
+        onSelect(hit);
+        onElementClick?.(hit);
+      } else if (connect.action === 'finish') {
+        onBranchConnect(connect.from, connect.to);
+        setConnectFrom(null);
+      } else if (connect.action === 'cancel' || connect.action === 'reject') {
+        // Say why, so the click does not look swallowed.
+        onConnectNotice?.(connect.message);
+        setConnectFrom(null);
+      }
+      return;
+    }
+
     const grabbed = findHandleAt(world);
     if (grabbed) {
       if (grabbed.handle.kind === 'vertex') {
@@ -1443,24 +1477,6 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     }
 
     const hit = hitTest(world.x, world.y);
-
-    const connect = decideConnectClick(tool, connectFrom, hit);
-    if (connect.action !== 'ignore') {
-      if (connect.action === 'start') {
-        setConnectFrom(connect.from);
-        onSelect(hit);
-        onElementClick?.(hit);
-      } else if (connect.action === 'finish') {
-        onBranchConnect(connect.from, connect.to);
-        setConnectFrom(null);
-      } else {
-        // The gesture owns the click: cancel or reject without dragging what is under
-        // the cursor, and say why so the click does not look swallowed.
-        onConnectNotice?.(connect.message);
-        setConnectFrom(null);
-      }
-      return;
-    }
 
     if (hit.type && hit.id) {
       if (beginElementDrag(hit, world, additive)) onMoveStart();
@@ -1587,6 +1603,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   };
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    // While the line or transformer tool is armed the gesture owns the clicks, so a
+    // double-click must not select or open the element under the cursor.
+    if (tool === 'line' || tool === 'transformer') return;
     const world = toWorld(event.clientX, event.clientY);
     const grabbed = findHandleAt(world);
     if (grabbed && grabbed.handle.kind === 'vertex') {

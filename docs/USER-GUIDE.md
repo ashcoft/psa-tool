@@ -43,7 +43,11 @@ pane opens as an overlay when toggled. Both start closed so the diagram keeps th
 
 1. Select **Components → Line** or **Transformer** (or the matching palette entry).
 2. Click the first bus, then the second bus.
-3. Press **Esc** to cancel the connection.
+3. Press **Esc**, or click a line, a device or empty space, to cancel the connection.
+
+While the connection is armed the diagram only accepts bus clicks: the first click starts the
+rubber band, the second one creates the branch, and any other click cancels it and says so in the
+activity log. Bends and double-clicks are ignored until the connection is finished or cancelled.
 
 Lines and transformers can also be added by dragging the palette entry onto the diagram, which
 starts the two-click connection tool.

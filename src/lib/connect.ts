@@ -45,8 +45,10 @@ export function decideConnectClick(
     };
   }
 
+  // The hit type is not repeated back: hit testing follows the straight bus-to-bus
+  // segment while the route may be orthogonal, so naming it can be wrong.
   return {
     action: 'reject',
-    message: `Pick a bus to start a ${name}; ${name}s connect buses, not ${hit.type ?? 'empty space'}.`,
+    message: `Pick a bus to start a ${name}; a ${name} connects two buses.`,
   };
 }

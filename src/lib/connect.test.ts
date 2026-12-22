@@ -35,9 +35,9 @@ describe('connect click routing', () => {
   it('rejects a first click that does not land on a bus', () => {
     const decision = decideConnectClick('line', null, { type: 'line', id: 'l1' });
     expect(decision.action).toBe('reject');
-    expect(decision.action === 'reject' && decision.message).toMatch(/connect buses, not line/);
+    expect(decision.action === 'reject' && decision.message).toMatch(/a line connects two buses/);
 
     const empty = decideConnectClick('transformer', null, { type: null, id: null });
-    expect(empty.action === 'reject' && empty.message).toMatch(/empty space/);
+    expect(empty.action === 'reject' && empty.message).toMatch(/a transformer connects two buses/);
   });
 });
