@@ -32,6 +32,29 @@ export function findNearestBusId(system: PowerSystem, position: { x: number; y: 
 }
 
 /** Returns the closest bus only when it is within `maxDistance` grid units. */
+/**
+ * Resolves the bus a palette element should be anchored to.
+ *
+ * A junction passed in wins: it is the bus created when a branch was split under the
+ * drop point, and it is where an inline device (breaker, switch, fuse, CT) belongs.
+ * Bus- and branch-attached elements otherwise snap to the nearest bus, or to the
+ * selected one when there is no drop position. Everything else stays free.
+ */
+export function resolveAttachmentBus(options: {
+  attach: 'bus' | 'branch' | 'none' | undefined;
+  system: PowerSystem;
+  position?: { x: number; y: number };
+  selectedBusId?: string;
+  junctionBusId?: string;
+  radius: number;
+}): string | undefined {
+  const { attach, system, position, selectedBusId, junctionBusId, radius } = options;
+  if (junctionBusId) return junctionBusId;
+  if (attach !== 'bus' && attach !== 'branch') return undefined;
+  if (position) return findNearestBusIdWithin(system, position, radius);
+  return selectedBusId;
+}
+
 export function findNearestBusIdWithin(
   system: PowerSystem,
   position: { x: number; y: number },

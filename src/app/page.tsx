@@ -21,7 +21,7 @@ import { useProject, Selection, ElementKind, selectionKey } from '@/lib/useProje
 import { AppSettings, defaultSettings, loadSettings, saveSettings } from '@/lib/settings';
 import { buildDemoSystem, buildSample } from '@/lib/samples';
 import { ComponentDefinition, buildGenericComponent, getComponentDefinition } from '@/lib/component-catalog';
-import { findNearestBusIdWithin } from '@/lib/component-utils';
+import { findNearestBusIdWithin, resolveAttachmentBus } from '@/lib/component-utils';
 import {
   deserializeProject,
   downloadFile,
@@ -446,7 +446,7 @@ export default function Home() {
   );
 
   const addCatalogComponent = useCallback(
-    (definitionId: string, position?: { x: number; y: number }) => {
+    (definitionId: string, position?: { x: number; y: number }, busOverride?: string) => {
       const definition = getComponentDefinition(definitionId);
       if (!definition) {
         log(`Unknown component "${definitionId}".`);
@@ -493,12 +493,17 @@ export default function Home() {
         return;
       }
 
-      let busId: string | undefined;
-      if (definition.attach === 'bus') {
-        busId = position
-          ? findNearestBusIdWithin(project.system, position, ATTACH_RADIUS)
-          : selectedBusId() ?? undefined;
-      }
+      // Bus- and branch-attached devices anchor to the junction created by a split,
+      // otherwise to the nearest or selected bus. Branch devices sit inline, so the
+      // junction matters: it is the bus the two halves now share.
+      const busId = resolveAttachmentBus({
+        attach: definition.attach,
+        system: project.system,
+        position,
+        selectedBusId: selectedBusId() ?? undefined,
+        junctionBusId: busOverride,
+        radius: ATTACH_RADIUS,
+      });
 
       let spot = position;
       if (!spot) {
@@ -543,6 +548,7 @@ export default function Home() {
       // Dropping onto a branch splits it at the drop point: a new bus lands there and
       // the branch becomes two halves through it. The dropped element then attaches
       // to that new bus, so a breaker or switch ends up inline with the line.
+      let junctionBusId: string | undefined;
       if (kind !== 'line' && kind !== 'transformer') {
         const under = findBranchAt(project.system, position, 0.4);
         if (under) {
@@ -550,13 +556,14 @@ export default function Home() {
           if (split) {
             project.commit(split.system, `Split ${under.kind} ${under.branch.id}`);
             log(`Split ${under.kind} ${under.branch.id} at the drop point.`);
+            junctionBusId = split.busId;
             if (kind.startsWith('bus-')) return;
           }
         }
       }
 
       if (kind.startsWith('component:')) {
-        addCatalogComponent(kind.slice('component:'.length), position);
+        addCatalogComponent(kind.slice('component:'.length), position, junctionBusId);
         return;
       }
       if (kind.startsWith('bus-')) {
