@@ -1442,8 +1442,11 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // The connect gesture comes first: a bend handle on a selected branch must not
     // swallow the click that was meant to finish or cancel the connection.
     if (tool === 'line' || tool === 'transformer') {
-      const busHit = busHitAt(world.x, world.y, BUS_SNAP_RADIUS);
-      const hit = busHit.type ? busHit : hitTest(world.x, world.y);
+      // A bus only counts inside the ring. Falling back to hitTest() would accept the
+      // wider selection radius again, so its bus result is dropped here.
+      const ringed = busHitAt(world.x, world.y, BUS_SNAP_RADIUS);
+      const general = ringed.type ? ringed : hitTest(world.x, world.y);
+      const hit = general.type === 'bus' ? { type: null, id: null } : general;
       const connect = decideConnectClick(tool, connectFrom, hit);
       if (connect.action === 'start') {
         setConnectFrom(connect.from);

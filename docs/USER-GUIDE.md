@@ -47,8 +47,9 @@ pane opens as an overlay when toggled. Both start closed so the diagram keeps th
 
 While the connection is armed the diagram only accepts bus clicks: the first click starts the
 rubber band, the second one creates the branch, and any other click — including a second click on
-the same bus — cancels it and says so in the activity log. The bus is only accepted when the rubber
-band rings it. Bend handles and the double-click editor stay inactive until the connection ends.
+the same bus — cancels it and says so in the activity log. The first click only has to land on a
+bus; after that the rubber band rings the bus it will connect to, and only a ringed bus is accepted.
+Bend handles and the double-click editor stay inactive until the connection ends.
 
 Lines and transformers can also be added by dragging the palette entry onto the diagram, which
 starts the two-click connection tool.
