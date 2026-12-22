@@ -17,7 +17,7 @@ import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpoint
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
-import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, pickConnectTarget } from '@/lib/connect';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, nearestBusInRadius, pickConnectTarget } from '@/lib/connect';
 import { getSymbol, renderSymbol } from '@/lib/symbols';
 
 export type CanvasTool = 'select' | 'pan' | 'line' | 'transformer';
@@ -1240,14 +1240,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
    * steal the click that was aimed at the highlighted bus.
    */
   const busHitAt = useCallback(
-    (worldX: number, worldY: number, radius = BUS_CLICK_RADIUS): Selection => {
-      for (const bus of system.buses) {
-        if (Math.hypot(worldX - bus.x * GRID_UNIT, worldY - bus.y * GRID_UNIT) < radius) {
-          return { type: 'bus', id: bus.id };
-        }
-      }
-      return { type: null, id: null };
-    },
+    (worldX: number, worldY: number, radius = BUS_CLICK_RADIUS): Selection =>
+      nearestBusInRadius(system.buses, { x: worldX, y: worldY }, radius, GRID_UNIT) ?? EMPTY_HIT,
     [system.buses]
   );
 
@@ -1443,10 +1437,12 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // The connect gesture comes first: a bend handle on a selected branch must not
     // swallow the click that was meant to finish or cancel the connection.
     if (tool === 'line' || tool === 'transformer') {
-      // Once a source is armed only the ringed bus is a target; the first click accepts
-      // the whole visible bus bar.
-      const busRadius = connectFrom ? BUS_SNAP_RADIUS : BUS_CLICK_RADIUS;
-      const hit = pickConnectTarget(busHitAt(world.x, world.y, busRadius), hitTest(world.x, world.y), EMPTY_HIT);
+      // With a source armed the ring decides: only the ringed bus is a target. Before
+      // that there is no ring, so the normal hit order applies and a device under the
+      // cursor is not mistaken for the bus behind it.
+      const hit = connectFrom
+        ? pickConnectTarget(busHitAt(world.x, world.y, BUS_SNAP_RADIUS), hitTest(world.x, world.y), EMPTY_HIT)
+        : hitTest(world.x, world.y);
       const connect = decideConnectClick(tool, connectFrom, hit);
       if (connect.action === 'start') {
         setConnectFrom(connect.from);

@@ -1,6 +1,26 @@
 import { describe, it, expect } from 'vitest';
 import type { ConnectTarget } from './connect';
-import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, pickConnectTarget } from './connect';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, nearestBusInRadius, pickConnectTarget } from './connect';
+
+describe('nearest bus in radius', () => {
+  const buses = [
+    { id: 'far', x: 0, y: 0 },
+    { id: 'near', x: 0.3, y: 0 },
+  ];
+
+  it('picks the closest bus, not the first in the list', () => {
+    expect(nearestBusInRadius(buses, { x: 35, y: 0 }, 40, 100)).toEqual({ type: 'bus', id: 'near' });
+  });
+
+  it('treats the boundary as inclusive, like the preview', () => {
+    expect(nearestBusInRadius([{ id: 'b', x: 0, y: 0 }], { x: 22, y: 0 }, 22, 1)).toEqual({ type: 'bus', id: 'b' });
+  });
+
+  it('returns null when every bus is outside the radius', () => {
+    expect(nearestBusInRadius([{ id: 'b', x: 0, y: 0 }], { x: 23, y: 0 }, 22, 1)).toBeNull();
+    expect(nearestBusInRadius([], { x: 0, y: 0 }, 22, 1)).toBeNull();
+  });
+});
 
 describe('connect target picking', () => {
   const empty: ConnectTarget = { type: null, id: null };

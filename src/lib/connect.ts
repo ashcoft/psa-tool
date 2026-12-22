@@ -23,6 +23,28 @@ export interface ConnectTarget {
 }
 
 /**
+ * Nearest bus inside `radius`, matching what the rubber band rings: it also picks the
+ * closest bus, and the boundary is inclusive.
+ */
+export function nearestBusInRadius(
+  buses: { id: string; x: number; y: number }[],
+  point: { x: number; y: number },
+  radius: number,
+  gridUnit = 1
+): { type: 'bus'; id: string } | null {
+  let best: { type: 'bus'; id: string } | null = null;
+  let bestDistance = radius;
+  for (const bus of buses) {
+    const distance = Math.hypot(bus.x * gridUnit - point.x, bus.y * gridUnit - point.y);
+    if (distance <= bestDistance) {
+      bestDistance = distance;
+      best = { type: 'bus', id: bus.id };
+    }
+  }
+  return best;
+}
+
+/**
  * Picks the target for a connect click.
  *
  * `busInRadius` is the bus found inside the radius the gesture accepts (the ring once a
