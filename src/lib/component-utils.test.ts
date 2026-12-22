@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildDemoSystem } from './samples';
 import { emptySystem } from './project';
-import { componentCategoryShort, findNearestBusIdWithin, resolveAttachmentBus } from './component-utils';
+import { componentCategoryShort, findNearestBusIdWithin, inlineDropAnchor, resolveAttachmentBus } from './component-utils';
 
 describe('component placement helpers', () => {
   const system = buildDemoSystem();
@@ -16,6 +16,19 @@ describe('component placement helpers', () => {
 
   it('handles an empty system', () => {
     expect(findNearestBusIdWithin(emptySystem(), { x: 0, y: 0 }, 2)).toBeUndefined();
+  });
+
+  it('draws a device dropped on a branch at the junction, not at the cursor', () => {
+    const demo = buildDemoSystem();
+    const bus = demo.buses[0];
+    // The junction sits on the wire; the cursor is only snapped to the grid.
+    expect(inlineDropAnchor(demo, bus.id, { x: bus.x + 0.4, y: bus.y + 0.4 })).toEqual({ x: bus.x, y: bus.y });
+  });
+
+  it('falls back to the drop point when there is no junction bus', () => {
+    const demo = buildDemoSystem();
+    expect(inlineDropAnchor(demo, undefined, { x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
+    expect(inlineDropAnchor(demo, 'missing', { x: 3, y: 4 })).toEqual({ x: 3, y: 4 });
   });
 
   it('anchors an inline device to the junction created by a branch split', () => {

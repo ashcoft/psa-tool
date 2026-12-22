@@ -55,6 +55,23 @@ export function resolveAttachmentBus(options: {
   return selectedBusId;
 }
 
+/**
+ * Where a device dropped on a branch is drawn.
+ *
+ * splitBranchAt() puts the junction on the wire (the projection of the drop point) while the
+ * cursor is only snapped to the grid, so anchoring the device to the cursor leaves it drawn
+ * beside the line with a stub. Follow the junction instead.
+ */
+export function inlineDropAnchor(
+  system: PowerSystem,
+  busId: string | undefined,
+  fallback: { x: number; y: number }
+): { x: number; y: number } {
+  if (!busId) return fallback;
+  const bus = system.buses.find(item => item.id === busId);
+  return bus ? { x: bus.x, y: bus.y } : fallback;
+}
+
 export function findNearestBusIdWithin(
   system: PowerSystem,
   position: { x: number; y: number },

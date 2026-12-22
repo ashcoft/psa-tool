@@ -21,7 +21,7 @@ import { useProject, Selection, ElementKind, selectionKey } from '@/lib/useProje
 import { AppSettings, defaultSettings, loadSettings, saveSettings } from '@/lib/settings';
 import { buildDemoSystem, buildSample } from '@/lib/samples';
 import { ComponentDefinition, buildGenericComponent, getComponentDefinition } from '@/lib/component-catalog';
-import { findNearestBusIdWithin, resolveAttachmentBus } from '@/lib/component-utils';
+import { findNearestBusIdWithin, inlineDropAnchor, resolveAttachmentBus } from '@/lib/component-utils';
 import {
   deserializeProject,
   downloadFile,
@@ -549,6 +549,7 @@ export default function Home() {
       // the branch becomes two halves through it. The dropped element then attaches
       // to that new bus, so a breaker or switch ends up inline with the line.
       let junctionBusId: string | undefined;
+      let junctionSystem: PowerSystem | undefined;
       if (kind !== 'line' && kind !== 'transformer') {
         const under = findBranchAt(project.system, position, 0.4);
         if (under) {
@@ -557,13 +558,14 @@ export default function Home() {
             project.commit(split.system, `Split ${under.kind} ${under.branch.id}`);
             log(`Split ${under.kind} ${under.branch.id} at the drop point.`);
             junctionBusId = split.busId;
+            junctionSystem = split.system;
             if (kind.startsWith('bus-')) return;
           }
         }
       }
 
       if (kind.startsWith('component:')) {
-        addCatalogComponent(kind.slice('component:'.length), position, junctionBusId);
+        addCatalogComponent(kind.slice('component:'.length), inlineDropAnchor(junctionSystem ?? project.system, junctionBusId, position), junctionBusId);
         return;
       }
       if (kind.startsWith('bus-')) {
