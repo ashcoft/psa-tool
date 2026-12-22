@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.13.1](https://github.com/ashcoft/psa-tool/compare/v1.13.0...v1.13.1) (2026-12-22)
+
+### Bug Fixes
+
+* **deps:** raise brace-expansion and minimatch overrides to patched versions ([2875254](https://github.com/ashcoft/psa-tool/commit/287525481eb2281f35577a1b91b309cb08d37d5f))
+
 # [1.13.0](https://github.com/ashcoft/psa-tool/compare/v1.12.0...v1.13.0) (2026-12-18)
 
 ### Bug Fixes
