@@ -29,6 +29,19 @@ describe('component catalog', () => {
     expect(COMPONENT_CATALOG.length).toBeGreaterThan(80);
   });
 
+  it('does not list the same device twice under different ids', () => {
+    // Two entries with the same label, icon and symbol are indistinguishable in the
+    // palette: the user cannot tell which one to place, and wiring either produces the
+    // same element. Keep one entry per device.
+    const seen = new Map<string, string>();
+    COMPONENT_CATALOG.forEach(definition => {
+      const key = `${definition.label}|${definition.icon}|${definition.symbol ?? ''}|${definition.model}`;
+      const previous = seen.get(key);
+      expect(previous, `${definition.id} duplicates ${previous}`).toBeUndefined();
+      seen.set(key, definition.id);
+    });
+  });
+
   it('includes the core AC, DC, instrument and control elements', () => {
     [
       'external-grid',
