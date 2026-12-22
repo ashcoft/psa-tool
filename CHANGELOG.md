@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.13.3](https://github.com/ashcoft/psa-tool/compare/v1.13.2...v1.13.3) (2026-12-22)
+
+### Bug Fixes
+
+* **canvas:** accept a bus only inside the radius the rubber band rings ([207c65c](https://github.com/ashcoft/psa-tool/commit/207c65ce2f3d6c75bf7998109cb43683eedd8614))
+* **canvas:** drop the wide bus fallback and clarify the ring in the guide ([61f08a2](https://github.com/ashcoft/psa-tool/commit/61f08a29946dcdba2ef9ffc5c5ea31801e48c011))
+* **canvas:** keep a ringed bus as the connect target ([986e21c](https://github.com/ashcoft/psa-tool/commit/986e21c23f181f8a8c7f42e6529691beada8bcca))
+* **canvas:** let the connect gesture own the click ([bdd0fb7](https://github.com/ashcoft/psa-tool/commit/bdd0fb7efd5807b74be446c8cedae2e7cf29810d))
+* **canvas:** let the connect gesture win over handles, devices and double-clicks ([af4eb53](https://github.com/ashcoft/psa-tool/commit/af4eb536d06339e3853fc7ac7d3f48abe9a8dcbe))
+* **canvas:** match the preview when picking the bus under the cursor ([8fcbbb1](https://github.com/ashcoft/psa-tool/commit/8fcbbb1bad075057f1974209542346944ac1e574))
+* **canvas:** skip the source bus when picking the ringed target ([85c0511](https://github.com/ashcoft/psa-tool/commit/85c0511376eec1707da9fac532c8d9ecfd1a29d4))
+
 ## [1.13.2](https://github.com/ashcoft/psa-tool/compare/v1.13.1...v1.13.2) (2026-12-22)
 
 ### Bug Fixes
