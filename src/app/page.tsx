@@ -1118,6 +1118,7 @@ export default function Home() {
               onElementClick={hit => {
                 if (hit.type && hit.id) showPropertiesPane();
               }}
+              onConnectNotice={log}
               onSelectMany={selectMany}
               onMoveStart={project.beginMove}
               onMoveEnd={project.endMove}

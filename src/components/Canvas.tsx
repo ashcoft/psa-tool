@@ -17,6 +17,7 @@ import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpoint
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, nearestBusInRadius, pickConnectTarget } from '@/lib/connect';
 import { getSymbol, renderSymbol } from '@/lib/symbols';
 
 export type CanvasTool = 'select' | 'pan' | 'line' | 'transformer';
@@ -43,6 +44,7 @@ interface CanvasProps {
   showFlowOverlay: boolean;
   onSelect: (selection: Selection, additive?: boolean) => void;
   onElementClick?: (selection: Selection) => void;
+  onConnectNotice?: (message: string) => void;
   onSelectMany: (selections: Selection[], additive?: boolean) => void;
   onMoveStart: () => void;
   onMoveEnd: () => void;
@@ -97,7 +99,9 @@ interface TransformerMarkerOptions {
 
 const GRID_UNIT = 100;
 /** Distance, in grid units, within which the rubber band snaps to a bus port. */
-const SNAP_PORT_RADIUS = 22 / GRID_UNIT; // matches the bus click radius
+const SNAP_PORT_RADIUS = CONNECT_SNAP_RADIUS / GRID_UNIT;
+const BUS_SNAP_RADIUS = CONNECT_SNAP_RADIUS;
+const EMPTY_HIT: Selection = { type: null, id: null };
 const SNAP = 0.4;
 const BUS_HALF_WIDTH = 34;
 const MIN_SCALE = 0.2;
@@ -231,6 +235,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     showFlowOverlay,
     onSelect,
     onElementClick,
+  onConnectNotice,
     onSelectMany,
     onMoveStart,
     onMoveEnd,
@@ -1230,6 +1235,16 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     draw();
   }, [draw]);
 
+  /**
+   * Buses only. The connect gesture uses it so a device drawn next to a bus cannot
+   * steal the click that was aimed at the highlighted bus.
+   */
+  const busHitAt = useCallback(
+    (worldX: number, worldY: number, radius = BUS_CLICK_RADIUS, excludeId?: string): Selection =>
+      nearestBusInRadius(system.buses, { x: worldX, y: worldY }, radius, GRID_UNIT, excludeId) ?? EMPTY_HIT,
+    [system.buses]
+  );
+
   const hitTest = useCallback(
     (worldX: number, worldY: number): Selection => {
       for (const device of deviceHitsRef.current) {
@@ -1267,11 +1282,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
         }
       }
 
-      for (const bus of system.buses) {
-        if (Math.hypot(worldX - bus.x * GRID_UNIT, worldY - bus.y * GRID_UNIT) < 34) {
-          return { type: 'bus', id: bus.id };
-        }
-      }
+      const busHit = busHitAt(worldX, worldY);
+      if (busHit.type) return busHit;
       for (const line of system.lines) {
         const from = busById.get(line.fromBus);
         const to = busById.get(line.toBus);
@@ -1308,22 +1320,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       }
       return { type: null, id: null };
     },
-    [busById, system]
+    [busById, busHitAt, system]
   );
-
-  const handleConnectClick = (hit: Selection) => {
-    if (!hit.id) return;
-    if (!connectFrom) {
-      setConnectFrom(hit.id);
-      onSelect(hit);
-      onElementClick?.(hit);
-    } else if (connectFrom !== hit.id) {
-      onBranchConnect(connectFrom, hit.id);
-      setConnectFrom(null);
-    } else {
-      setConnectFrom(null);
-    }
-  };
 
   const selectedSet = new Set(selections.map(selectionKey));
 
@@ -1436,6 +1434,33 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
     const world = toWorld(event.clientX, event.clientY);
 
+    // The connect gesture comes first: a bend handle on a selected branch must not
+    // swallow the click that was meant to finish or cancel the connection.
+    if (tool === 'line' || tool === 'transformer') {
+      // With a source armed the ring decides: only the ringed bus is a target. Before
+      // that there is no ring, so the normal hit order applies and a device under the
+      // cursor is not mistaken for the bus behind it.
+      // The source bus is skipped, exactly like the preview: otherwise clicking near it
+      // cancels a connection the ring is showing on a different bus.
+      const hit = connectFrom
+        ? pickConnectTarget(busHitAt(world.x, world.y, BUS_SNAP_RADIUS, connectFrom), hitTest(world.x, world.y), EMPTY_HIT)
+        : hitTest(world.x, world.y);
+      const connect = decideConnectClick(tool, connectFrom, hit);
+      if (connect.action === 'start') {
+        setConnectFrom(connect.from);
+        onSelect(hit);
+        onElementClick?.(hit);
+      } else if (connect.action === 'finish') {
+        onBranchConnect(connect.from, connect.to);
+        setConnectFrom(null);
+      } else if (connect.action === 'cancel' || connect.action === 'reject') {
+        // Say why, so the click does not look swallowed.
+        onConnectNotice?.(connect.message);
+        setConnectFrom(null);
+      }
+      return;
+    }
+
     const grabbed = findHandleAt(world);
     if (grabbed) {
       if (grabbed.handle.kind === 'vertex') {
@@ -1454,11 +1479,6 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     }
 
     const hit = hitTest(world.x, world.y);
-
-    if ((tool === 'line' || tool === 'transformer') && hit.type === 'bus' && hit.id) {
-      handleConnectClick(hit);
-      return;
-    }
 
     if (hit.type && hit.id) {
       if (beginElementDrag(hit, world, additive)) onMoveStart();
@@ -1585,6 +1605,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
   };
 
   const handleDoubleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    // While the line or transformer tool is armed the gesture owns the clicks, so a
+    // double-click must not select or open the element under the cursor.
+    if (tool === 'line' || tool === 'transformer') return;
     const world = toWorld(event.clientX, event.clientY);
     const grabbed = findHandleAt(world);
     if (grabbed && grabbed.handle.kind === 'vertex') {
