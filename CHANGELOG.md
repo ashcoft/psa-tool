@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.13.2](https://github.com/ashcoft/psa-tool/compare/v1.13.1...v1.13.2) (2026-12-22)
+
+### Bug Fixes
+
+* **canvas:** attach branch devices when wired and drop duplicate palette entries ([ac92f32](https://github.com/ashcoft/psa-tool/commit/ac92f32f45efeb0826c1b7b316cc14a80d9b55b8))
+
 ## [1.13.1](https://github.com/ashcoft/psa-tool/compare/v1.13.0...v1.13.1) (2026-12-22)
 
 ### Bug Fixes
