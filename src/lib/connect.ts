@@ -5,6 +5,16 @@
  * element drag, so clicking a line, a device or empty space mid-connection started
  * dragging that element and left the half-made connection armed for the next click.
  */
+/** Pixel radius a click may land from a bus centre and still select it. */
+export const BUS_CLICK_RADIUS = 34;
+
+/**
+ * Pixel radius inside which the rubber band rings a bus as the connection target.
+ * The connect gesture uses the same value: a bus that is not ringed must not accept
+ * the click, otherwise a device drawn next to the bus silently turns into a branch.
+ */
+export const CONNECT_SNAP_RADIUS = 22;
+
 export type ConnectTool = 'select' | 'pan' | 'line' | 'transformer';
 
 export interface ConnectTarget {

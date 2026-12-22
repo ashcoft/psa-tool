@@ -46,8 +46,9 @@ pane opens as an overlay when toggled. Both start closed so the diagram keeps th
 3. Press **Esc**, or click a line, a device or empty space, to cancel the connection.
 
 While the connection is armed the diagram only accepts bus clicks: the first click starts the
-rubber band, the second one creates the branch, and any other click cancels it and says so in the
-activity log. Bends and double-clicks are ignored until the connection is finished or cancelled.
+rubber band, the second one creates the branch, and any other click — including a second click on
+the same bus — cancels it and says so in the activity log. The bus is only accepted when the rubber
+band rings it. Bend handles and the double-click editor stay inactive until the connection ends.
 
 Lines and transformers can also be added by dragging the palette entry onto the diagram, which
 starts the two-click connection tool.

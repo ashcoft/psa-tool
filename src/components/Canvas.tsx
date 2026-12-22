@@ -17,7 +17,7 @@ import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpoint
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
-import { decideConnectClick } from '@/lib/connect';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick } from '@/lib/connect';
 import { getSymbol, renderSymbol } from '@/lib/symbols';
 
 export type CanvasTool = 'select' | 'pan' | 'line' | 'transformer';
@@ -99,7 +99,8 @@ interface TransformerMarkerOptions {
 
 const GRID_UNIT = 100;
 /** Distance, in grid units, within which the rubber band snaps to a bus port. */
-const SNAP_PORT_RADIUS = 22 / GRID_UNIT; // matches the bus click radius
+const SNAP_PORT_RADIUS = CONNECT_SNAP_RADIUS / GRID_UNIT;
+const BUS_SNAP_RADIUS = CONNECT_SNAP_RADIUS;
 const SNAP = 0.4;
 const BUS_HALF_WIDTH = 34;
 const MIN_SCALE = 0.2;
@@ -1238,9 +1239,9 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
    * steal the click that was aimed at the highlighted bus.
    */
   const busHitAt = useCallback(
-    (worldX: number, worldY: number): Selection => {
+    (worldX: number, worldY: number, radius = BUS_CLICK_RADIUS): Selection => {
       for (const bus of system.buses) {
-        if (Math.hypot(worldX - bus.x * GRID_UNIT, worldY - bus.y * GRID_UNIT) < 34) {
+        if (Math.hypot(worldX - bus.x * GRID_UNIT, worldY - bus.y * GRID_UNIT) < radius) {
           return { type: 'bus', id: bus.id };
         }
       }
@@ -1287,7 +1288,7 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
       }
 
       const busHit = busHitAt(worldX, worldY);
-      if (busHit.id) return busHit;
+      if (busHit.type) return busHit;
       for (const line of system.lines) {
         const from = busById.get(line.fromBus);
         const to = busById.get(line.toBus);
@@ -1441,8 +1442,8 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // The connect gesture comes first: a bend handle on a selected branch must not
     // swallow the click that was meant to finish or cancel the connection.
     if (tool === 'line' || tool === 'transformer') {
-      const busHit = busHitAt(world.x, world.y);
-      const hit = busHit.id ? busHit : hitTest(world.x, world.y);
+      const busHit = busHitAt(world.x, world.y, BUS_SNAP_RADIUS);
+      const hit = busHit.type ? busHit : hitTest(world.x, world.y);
       const connect = decideConnectClick(tool, connectFrom, hit);
       if (connect.action === 'start') {
         setConnectFrom(connect.from);

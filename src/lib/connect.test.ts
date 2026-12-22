@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { decideConnectClick } from './connect';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick } from './connect';
+
+describe('connect radii', () => {
+  it('accepts a bus only inside the radius the rubber band rings', () => {
+    // The ring is what tells the user the bus will take the click; selecting a bus
+    // further out turns a click on a nearby device into a branch.
+    expect(CONNECT_SNAP_RADIUS).toBeLessThanOrEqual(BUS_CLICK_RADIUS);
+  });
+});
 
 describe('connect click routing', () => {
   const bus = (id: string) => ({ type: 'bus', id });
