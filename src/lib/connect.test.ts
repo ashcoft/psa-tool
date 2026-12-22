@@ -1,5 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick } from './connect';
+import type { ConnectTarget } from './connect';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, pickConnectTarget } from './connect';
+
+describe('connect target picking', () => {
+  const empty: ConnectTarget = { type: null, id: null };
+  const bus = (id: string): ConnectTarget => ({ type: 'bus', id });
+
+  it('keeps the bus found inside the accepted radius', () => {
+    expect(pickConnectTarget(bus('1'), bus('1'), empty)).toEqual(bus('1'));
+    expect(pickConnectTarget(bus('1'), { type: 'line', id: 'l1' }, empty)).toEqual(bus('1'));
+  });
+
+  it('drops a bus that only the wider selection radius found', () => {
+    // Outside the ring a bus is not a connection target, so the click must not start
+    // or finish a branch on it.
+    expect(pickConnectTarget(empty, bus('1'), empty)).toEqual(empty);
+  });
+
+  it('passes non-bus hits through so the click can cancel or reject', () => {
+    expect(pickConnectTarget(empty, { type: 'line', id: 'l1' }, empty)).toEqual({ type: 'line', id: 'l1' });
+    expect(pickConnectTarget(empty, empty, empty)).toEqual(empty);
+  });
+});
 
 describe('connect radii', () => {
   it('accepts a bus only inside the radius the rubber band rings', () => {

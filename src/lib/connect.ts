@@ -22,6 +22,20 @@ export interface ConnectTarget {
   id: string | null;
 }
 
+/**
+ * Picks the target for a connect click.
+ *
+ * `busInRadius` is the bus found inside the radius the gesture accepts (the ring once a
+ * source is armed, the visible bus bar before that). `general` is the full hit test,
+ * which finds a bus out to the wider selection radius — that wider hit is not a
+ * connection target, so it is dropped rather than silently starting a branch.
+ */
+export function pickConnectTarget<T extends ConnectTarget>(busInRadius: T, general: T, empty: T): T {
+  if (busInRadius.type === 'bus') return busInRadius;
+  if (general.type === 'bus') return empty;
+  return general;
+}
+
 export type ConnectClickDecision =
   | { action: 'start'; from: string }
   | { action: 'finish'; from: string; to: string }

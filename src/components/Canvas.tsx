@@ -17,7 +17,7 @@ import { anchorPoint, buildBranchRoute, hitTestHandles, insertWaypoint, midpoint
 import { Selection, selectionKey } from '@/lib/useProject';
 import { getComponentDefinition } from '@/lib/component-catalog';
 import { componentAnchor, componentCategoryShort } from '@/lib/component-utils';
-import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick } from '@/lib/connect';
+import { BUS_CLICK_RADIUS, CONNECT_SNAP_RADIUS, decideConnectClick, pickConnectTarget } from '@/lib/connect';
 import { getSymbol, renderSymbol } from '@/lib/symbols';
 
 export type CanvasTool = 'select' | 'pan' | 'line' | 'transformer';
@@ -101,6 +101,7 @@ const GRID_UNIT = 100;
 /** Distance, in grid units, within which the rubber band snaps to a bus port. */
 const SNAP_PORT_RADIUS = CONNECT_SNAP_RADIUS / GRID_UNIT;
 const BUS_SNAP_RADIUS = CONNECT_SNAP_RADIUS;
+const EMPTY_HIT: Selection = { type: null, id: null };
 const SNAP = 0.4;
 const BUS_HALF_WIDTH = 34;
 const MIN_SCALE = 0.2;
@@ -1442,11 +1443,10 @@ const Canvas = forwardRef<CanvasHandle, CanvasProps>(function Canvas(
     // The connect gesture comes first: a bend handle on a selected branch must not
     // swallow the click that was meant to finish or cancel the connection.
     if (tool === 'line' || tool === 'transformer') {
-      // A bus only counts inside the ring. Falling back to hitTest() would accept the
-      // wider selection radius again, so its bus result is dropped here.
-      const ringed = busHitAt(world.x, world.y, BUS_SNAP_RADIUS);
-      const general = ringed.type ? ringed : hitTest(world.x, world.y);
-      const hit = general.type === 'bus' ? { type: null, id: null } : general;
+      // Once a source is armed only the ringed bus is a target; the first click accepts
+      // the whole visible bus bar.
+      const busRadius = connectFrom ? BUS_SNAP_RADIUS : BUS_CLICK_RADIUS;
+      const hit = pickConnectTarget(busHitAt(world.x, world.y, busRadius), hitTest(world.x, world.y), EMPTY_HIT);
       const connect = decideConnectClick(tool, connectFrom, hit);
       if (connect.action === 'start') {
         setConnectFrom(connect.from);
