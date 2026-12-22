@@ -549,6 +549,7 @@ export default function Home() {
       // the branch becomes two halves through it. The dropped element then attaches
       // to that new bus, so a breaker or switch ends up inline with the line.
       let junctionBusId: string | undefined;
+      let junctionPoint: { x: number; y: number } | undefined;
       if (kind !== 'line' && kind !== 'transformer') {
         const under = findBranchAt(project.system, position, 0.4);
         if (under) {
@@ -557,13 +558,18 @@ export default function Home() {
             project.commit(split.system, `Split ${under.kind} ${under.branch.id}`);
             log(`Split ${under.kind} ${under.branch.id} at the drop point.`);
             junctionBusId = split.busId;
+            // The junction sits on the line, which is rarely exactly where the cursor
+            // was; anchor the device to the junction or it is drawn beside the wire
+            // with a stub instead of on it.
+            const junction = split.system.buses.find(bus => bus.id === split.busId);
+            if (junction) junctionPoint = { x: junction.x, y: junction.y };
             if (kind.startsWith('bus-')) return;
           }
         }
       }
 
       if (kind.startsWith('component:')) {
-        addCatalogComponent(kind.slice('component:'.length), position, junctionBusId);
+        addCatalogComponent(kind.slice('component:'.length), junctionPoint ?? position, junctionBusId);
         return;
       }
       if (kind.startsWith('bus-')) {
