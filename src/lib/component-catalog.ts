@@ -213,7 +213,6 @@ const generic = (
 export const COMPONENT_CATALOG: ComponentDefinition[] = [
   // AC sources
   source('external-grid', 'External Grid', 'generator', 'external-grid', { pg: 0, pmax: 1000, qmax: 500, qmin: -500 }),
-  source('power-grid', 'Power Grid', 'generator', 'external-grid', { pg: 0, pmax: 1000, qmax: 500, qmin: -500 }),
   source('synchronous-generator', 'Synchronous Generator', 'generator', 'generator', { pg: 50, pmax: 200 }),
   source('induction-generator', 'Induction Generator', 'generator', 'wind-turbine', { pg: 20, pmax: 100 }),
   source('wind-turbine-generator', 'Wind Turbine', 'wind', 'wind-turbine', { pg: 20, pmax: 100 }),
@@ -351,9 +350,6 @@ export const COMPONENT_CATALOG: ComponentDefinition[] = [
   generic('ground-grid-system', 'Ground Grid System', 'Other', 'Grounding', 'area', 'ground', genericProperties),
   generic('composite-network', 'Composite Network', 'Other', 'Composite', 'project', 'consortium', genericProperties),
   generic('composite-motor', 'Composite Motor / MCC', 'Other', 'Composite', 'motor', 'motor', genericProperties),
-  generic('remote-connector-other', 'Remote Connector', 'Other', 'Connectors', 'connect', 'junction', genericProperties),
-  generic('phase-adapter-other', 'Phase Adapter', 'Other', 'Connectors', 'connect', 'junction', genericProperties),
-  generic('grounding-adapter-other', 'Grounding Adapter', 'Other', 'Connectors', 'connect', 'ground', genericProperties),
 ];
 
 export const COMPONENT_CATEGORIES: { id: ComponentCategory; label: string; short: string }[] = [
