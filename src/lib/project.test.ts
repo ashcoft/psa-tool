@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  applyMoves,
   deserializeProject,
   emptySystem,
   findFreePosition,
@@ -136,5 +137,45 @@ describe('project model', () => {
   it('builds safe file names', () => {
     expect(safeFileName('My Project / 2026', 'json')).toBe('My_Project_2026.json');
     expect(safeFileName('   ', 'csv')).toBe('project.csv');
+  });
+});
+
+describe('applyMoves', () => {
+  const system = () => ({
+    ...emptySystem(),
+    buses: [
+      { id: 'b1', name: 'B1', type: 'slack' as const, voltage: 1, angle: 0, vmin: 0.9, vmax: 1.1, area: 1, region: 1, x: 0, y: 0, active: true },
+      { id: 'b2', name: 'B2', type: 'pq' as const, voltage: 1, angle: 0, vmin: 0.9, vmax: 1.1, area: 1, region: 1, x: 4, y: 0, active: true },
+    ],
+    components: [
+      { id: 'c1', type: 'current-transformer', category: 'Instrument' as const, name: 'CT', bus: 'b1', x: 0.7, y: 0.7, properties: {}, active: true },
+      { id: 'c2', type: 'fuse', category: 'AC' as const, name: 'Fuse', bus: 'b2', x: 4.7, y: 0.7, properties: {}, active: true },
+      { id: 'c3', type: 'node', category: 'AC' as const, name: 'Free', x: 9, y: 9, properties: {}, active: true },
+    ],
+  });
+
+  it('carries a bus device along with the bus', () => {
+    const next = applyMoves(system(), [{ kind: 'bus', id: 'b1', x: 1, y: 2 }]);
+    const moved = next.components!.find(item => item.id === 'c1')!;
+    expect({ x: moved.x, y: moved.y }).toEqual({ x: 1.7, y: 2.7 });
+    // A device on another bus, and a free one, stay put.
+    expect(next.components!.find(item => item.id === 'c2')!.x).toBe(4.7);
+    expect(next.components!.find(item => item.id === 'c3')!.x).toBe(9);
+  });
+
+  it('keeps an explicitly moved device at its own target', () => {
+    const next = applyMoves(system(), [
+      { kind: 'bus', id: 'b1', x: 1, y: 1 },
+      { kind: 'component', id: 'c1', x: 5, y: 5 },
+    ]);
+    expect(next.components!.find(item => item.id === 'c1')).toMatchObject({ x: 5, y: 5 });
+  });
+
+  it('moves the bus itself', () => {
+    const next = applyMoves(system(), [{ kind: 'bus', id: 'b2', x: -1, y: 3 }]);
+    expect(next.buses.find(bus => bus.id === 'b2')).toMatchObject({ x: -1, y: 3 });
+    const moved = next.components!.find(item => item.id === 'c2')!;
+    expect(moved.x).toBeCloseTo(-0.3);
+    expect(moved.y).toBeCloseTo(3.7);
   });
 });
