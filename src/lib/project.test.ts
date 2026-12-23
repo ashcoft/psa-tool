@@ -11,6 +11,7 @@ import {
   systemStats,
   validateSystem,
 } from './project';
+import type { PowerSystem } from '@/types';
 import { buildDemoSystem } from './samples';
 
 describe('project model', () => {
@@ -141,7 +142,7 @@ describe('project model', () => {
 });
 
 describe('applyMoves', () => {
-  const system = () => ({
+  const system = (): PowerSystem => ({
     ...emptySystem(),
     buses: [
       { id: 'b1', name: 'B1', type: 'slack' as const, voltage: 1, angle: 0, vmin: 0.9, vmax: 1.1, area: 1, region: 1, x: 0, y: 0, active: true },
@@ -169,6 +170,16 @@ describe('applyMoves', () => {
       { kind: 'component', id: 'c1', x: 5, y: 5 },
     ]);
     expect(next.components!.find(item => item.id === 'c1')).toMatchObject({ x: 5, y: 5 });
+  });
+
+  it('leaves a component wired between two buses alone', () => {
+    const base = system();
+    base.components = [
+      ...base.components!,
+      { id: 'c4', type: 'fuse', category: 'AC' as const, name: 'Inline', bus: 'b1', fromBus: 'b1', toBus: 'b2', x: 2, y: 0, properties: {}, active: true },
+    ];
+    const next = applyMoves(base, [{ kind: 'bus', id: 'b1', x: 1, y: 1 }]);
+    expect(next.components!.find(item => item.id === 'c4')).toMatchObject({ x: 2, y: 0 });
   });
 
   it('moves the bus itself', () => {

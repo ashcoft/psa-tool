@@ -337,7 +337,10 @@ export function applyMoves(
     components: (system.components ?? []).map(component => {
       const move = componentMoves.get(component.id);
       if (move) return { ...component, x: move.x, y: move.y };
-      const delta = component.bus ? deltas.get(component.bus) : undefined;
+      // A component wired between two buses is positioned by those buses; moving its
+      // stored x/y as well makes it jump when an endpoint is cleared.
+      const inline = Boolean(component.fromBus && component.toBus);
+      const delta = component.bus && !inline ? deltas.get(component.bus) : undefined;
       return delta ? { ...component, x: component.x + delta.dx, y: component.y + delta.dy } : component;
     }),
   };
