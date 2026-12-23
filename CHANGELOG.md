@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.13.4](https://github.com/ashcoft/psa-tool/compare/v1.13.3...v1.13.4) (2026-12-23)
+
+### Bug Fixes
+
+* **canvas:** anchor a device dropped on a line to the junction, not the cursor ([4381212](https://github.com/ashcoft/psa-tool/commit/438121273968cf3e7e81f8bf52479d7935553fd1))
+* **canvas:** carry a bus's devices with it when the bus is dragged ([e545beb](https://github.com/ashcoft/psa-tool/commit/e545beb2a5a0288cae318cad40197243fb587c03))
+* **canvas:** only devices that attach to a bus take the junction ([c1c37f2](https://github.com/ashcoft/psa-tool/commit/c1c37f26566f917b042a0cd84f406a2600bc80fe))
+* **project:** do not translate a component that is wired between two buses ([41747d1](https://github.com/ashcoft/psa-tool/commit/41747d1f23f59bfbf76c429a0b0be73cafb4ba1c))
+
 ## [1.13.3](https://github.com/ashcoft/psa-tool/compare/v1.13.2...v1.13.3) (2026-12-22)
 
 ### Bug Fixes
