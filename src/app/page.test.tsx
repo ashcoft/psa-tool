@@ -4,11 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { forwardRef } from 'react';
 import HomePage from './page';
 
+type CanvasProps = {
+  system: { buses: { id: string; x: number; y: number }[]; lines: { fromBus: string; toBus: string }[]; components?: unknown[] };
+  onDropComponent: (kind: string, position: { x: number; y: number }) => void;
+};
+
 // The page owns the drop handler, so the stub keeps the latest props to drive it.
-const canvasProps = vi.hoisted(() => ({ current: null as null | Record<string, any> }));
+const canvasProps = vi.hoisted(() => ({ current: null as null | CanvasProps }));
 
 vi.mock('@/components/Canvas', () => ({
-  default: forwardRef(function MockCanvas(props: Record<string, any>, _ref: unknown) {
+  default: forwardRef(function MockCanvas(props: CanvasProps, _ref: unknown) {
     canvasProps.current = props;
     return <div data-testid="canvas">Canvas</div>;
   }),
@@ -71,8 +76,8 @@ describe('Power System Analysis Tool application shell', () => {
     render(<HomePage />);
     const before = canvasProps.current!.system;
     const line = before.lines[0];
-    const from = before.buses.find((bus: { id: string }) => bus.id === line.fromBus);
-    const to = before.buses.find((bus: { id: string }) => bus.id === line.toBus);
+    const from = before.buses.find(bus => bus.id === line.fromBus)!;
+    const to = before.buses.find(bus => bus.id === line.toBus)!;
     const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
     // The cursor is snapped to the grid but slightly off the wire.
     const cursor = { x: middle.x + 0.2, y: middle.y + 0.2 };
@@ -82,16 +87,14 @@ describe('Power System Analysis Tool application shell', () => {
     });
 
     const after = canvasProps.current!.system;
-    const junction = after.buses.find(
-      (bus: { id: string }) => !before.buses.some((old: { id: string }) => old.id === bus.id)
+    const junction = after.buses.find(bus => !before.buses.some(previous => previous.id === bus.id));
+    expect(junction).toBeDefined();
+    const device = ((after.components ?? []) as { type: string; bus?: string; x: number; y: number }[]).find(
+      item => item.type === 'hv-circuit-breaker'
     );
-    expect(junction).toBeTruthy();
-    const device = (after.components ?? []).find(
-      (item: { type: string }) => item.type === 'hv-circuit-breaker'
-    );
-    expect(device).toBeTruthy();
-    expect(device.bus).toBe(junction.id);
-    expect({ x: device.x, y: device.y }).toEqual({ x: junction.x, y: junction.y });
+    expect(device).toBeDefined();
+    expect(device!.bus).toBe(junction!.id);
+    expect({ x: device!.x, y: device!.y }).toEqual({ x: junction!.x, y: junction!.y });
   });
 
   it('runs a load flow and opens the results dialog on demand', async () => {
