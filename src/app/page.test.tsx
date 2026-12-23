@@ -1,11 +1,26 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { forwardRef } from 'react';
 import HomePage from './page';
 
+type CanvasProps = {
+  system: { buses: { id: string; x: number; y: number }[]; lines: { fromBus: string; toBus: string }[]; components?: unknown[] };
+  onDropComponent: (kind: string, position: { x: number; y: number }) => void;
+};
+
+// The page owns the drop handler, so the stub keeps the latest props to drive it.
+const canvasProps = vi.hoisted(() => ({ current: null as null | CanvasProps }));
+
+function latestCanvas(): CanvasProps {
+  const props = canvasProps.current;
+  if (!props) throw new Error('canvas was not rendered');
+  return props;
+}
+
 vi.mock('@/components/Canvas', () => ({
-  default: forwardRef(function MockCanvas(_props: unknown, _ref: unknown) {
+  default: forwardRef(function MockCanvas(props: CanvasProps, _ref: unknown) {
+    canvasProps.current = props;
     return <div data-testid="canvas">Canvas</div>;
   }),
 }));
@@ -61,6 +76,32 @@ describe('Power System Analysis Tool application shell', () => {
     await user.click(screen.getByRole('button', { name: 'DC' }));
     await user.click(screen.getByRole('button', { name: 'DC Bus' }));
     expect(screen.getByText('Components: 1')).toBeInTheDocument();
+  });
+
+  it('anchors a device dropped on a line to the junction, not the cursor', async () => {
+    render(<HomePage />);
+    const before = latestCanvas().system;
+    const line = before.lines[0];
+    const from = before.buses.find(bus => bus.id === line.fromBus);
+    const to = before.buses.find(bus => bus.id === line.toBus);
+    if (!from || !to) throw new Error('demo line is missing its buses');
+    const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+    // The cursor is snapped to the grid but slightly off the wire.
+    const cursor = { x: middle.x + 0.2, y: middle.y + 0.2 };
+
+    await act(async () => {
+      latestCanvas().onDropComponent('component:hv-circuit-breaker', cursor);
+    });
+
+    const after = latestCanvas().system;
+    const junction = after.buses.find(bus => !before.buses.some(previous => previous.id === bus.id));
+    if (!junction) throw new Error('the drop did not create a junction bus');
+    const device = ((after.components ?? []) as { type: string; bus?: string; x: number; y: number }[]).find(
+      item => item.type === 'hv-circuit-breaker'
+    );
+    if (!device) throw new Error('the drop did not create the device');
+    expect(device.bus).toBe(junction.id);
+    expect({ x: device.x, y: device.y }).toEqual({ x: junction.x, y: junction.y });
   });
 
   it('runs a load flow and opens the results dialog on demand', async () => {

@@ -308,6 +308,44 @@ export function deserializeProject(text: string): { system: PowerSystem; name: s
   return { system: { ...system, name }, name };
 }
 
+/**
+ * Applies drag moves to the system.
+ *
+ * A device that hangs off a bus stores its own position, so moving the bus alone leaves the
+ * device behind and the connector stretches across the diagram. Buses therefore carry their
+ * attached devices along; a device that is moved explicitly keeps its own target.
+ */
+export function applyMoves(
+  system: PowerSystem,
+  moves: { kind: 'bus' | 'component'; id: string; x: number; y: number }[]
+): PowerSystem {
+  const busMoves = new Map(moves.filter(move => move.kind === 'bus').map(move => [move.id, move]));
+  const componentMoves = new Map(
+    moves.filter(move => move.kind === 'component').map(move => [move.id, move])
+  );
+  const deltas = new Map<string, { dx: number; dy: number }>();
+  busMoves.forEach(move => {
+    const bus = system.buses.find(item => item.id === move.id);
+    if (bus) deltas.set(move.id, { dx: move.x - bus.x, dy: move.y - bus.y });
+  });
+  return {
+    ...system,
+    buses: system.buses.map(bus => {
+      const move = busMoves.get(bus.id);
+      return move ? { ...bus, x: move.x, y: move.y } : bus;
+    }),
+    components: (system.components ?? []).map(component => {
+      const move = componentMoves.get(component.id);
+      if (move) return { ...component, x: move.x, y: move.y };
+      // A component wired between two buses is positioned by those buses; moving its
+      // stored x/y as well makes it jump when an endpoint is cleared.
+      const inline = Boolean(component.fromBus && component.toBus);
+      const delta = component.bus && !inline ? deltas.get(component.bus) : undefined;
+      return delta ? { ...component, x: component.x + delta.dx, y: component.y + delta.dy } : component;
+    }),
+  };
+}
+
 export function validateSystem(system: PowerSystem): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   const busIds = new Set<string>();

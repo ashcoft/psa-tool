@@ -12,7 +12,7 @@ import {
   Shunt,
   Transformer,
 } from '@/types';
-import { cloneSystem, findFreePosition, nextId, validateSystem, ValidationIssue } from './project';
+import { applyMoves, cloneSystem, findFreePosition, nextId, validateSystem, ValidationIssue } from './project';
 
 export type ElementKind = 'bus' | 'line' | 'transformer' | 'generator' | 'load' | 'shunt' | 'component';
 
@@ -646,14 +646,7 @@ export function useProject(initialSystem: PowerSystem, initialName?: string): Us
   }, []);
 
   const moveBus = useCallback((busId: string, x: number, y: number) => {
-    setState(prev => ({
-      ...prev,
-      system: {
-        ...prev.system,
-        buses: prev.system.buses.map(bus => (bus.id === busId ? { ...bus, x, y } : bus)),
-      },
-      dirty: true,
-    }));
+    setState(prev => ({ ...prev, system: applyMoves(prev.system, [{ kind: 'bus', id: busId, x, y }]), dirty: true }));
   }, []);
 
   // Like moveBus, this does not push history: beginMove/endMove around a drag turn
@@ -698,27 +691,7 @@ export function useProject(initialSystem: PowerSystem, initialName?: string): Us
   const moveElements = useCallback(
     (moves: { kind: 'bus' | 'component'; id: string; x: number; y: number }[]) => {
       if (moves.length === 0) return;
-      setState(prev => {
-        const busMoves = new Map(moves.filter(move => move.kind === 'bus').map(move => [move.id, move]));
-        const componentMoves = new Map(
-          moves.filter(move => move.kind === 'component').map(move => [move.id, move])
-        );
-        return {
-          ...prev,
-          system: {
-            ...prev.system,
-            buses: prev.system.buses.map(bus => {
-              const move = busMoves.get(bus.id);
-              return move ? { ...bus, x: move.x, y: move.y } : bus;
-            }),
-            components: (prev.system.components ?? []).map(component => {
-              const move = componentMoves.get(component.id);
-              return move ? { ...component, x: move.x, y: move.y } : component;
-            }),
-          },
-          dirty: true,
-        };
-      });
+      setState(prev => ({ ...prev, system: applyMoves(prev.system, moves), dirty: true }));
     },
     []
   );

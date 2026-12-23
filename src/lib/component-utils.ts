@@ -49,8 +49,10 @@ export function resolveAttachmentBus(options: {
   radius: number;
 }): string | undefined {
   const { attach, system, position, selectedBusId, junctionBusId, radius } = options;
-  if (junctionBusId) return junctionBusId;
+  // A symbol that does not attach (a light, a free junction) must stay where it was
+  // dropped, even if the drop happened to split a branch.
   if (attach !== 'bus' && attach !== 'branch') return undefined;
+  if (junctionBusId) return junctionBusId;
   if (position) return findNearestBusIdWithin(system, position, radius);
   return selectedBusId;
 }
