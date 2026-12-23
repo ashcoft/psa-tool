@@ -62,6 +62,9 @@ starts the two-click connection tool.
   point and attaches the device there.
 - Specialty components (meters, relays, AVR, DC elements and so on) are stored as generic
   components. If a component needs a bus, drop it near one; otherwise it stays free-standing.
+- Drop a device **on a line or transformer** and the branch is split through a new junction bus with
+  the device anchored to it, so a breaker or switch sits inline. Devices that attach to nothing, such
+  as a DC light, stay where they were dropped.
 - Instruments use their own symbols: **Meters** holds voltmeter, ammeter, power-factor meter and
   multimeter badges, and **Relays** holds the numbered devices (27, 81, 87, 21, 32, 50/51, 79, MR,
   86, SST). The AC palette also has a node, a transmission tower, a line trap and a disconnect
@@ -69,7 +72,8 @@ starts the two-click connection tool.
 
 ### Reposition anything
 
-- Drag any bus or non-branch generic component to move it.
+- Drag any bus or non-branch generic component to move it. Devices attached to a bus travel with it;
+  lines follow the buses they connect, so a wire never detaches.
 - **Hold Alt while dragging** to bypass grid snap for fine placement.
 - The property panel **X** and **Y** fields accept exact grid coordinates.
 - **Components → Auto Arrange** lays buses out by network depth from the slack bus and moves

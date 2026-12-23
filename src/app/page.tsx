@@ -21,7 +21,7 @@ import { useProject, Selection, ElementKind, selectionKey } from '@/lib/useProje
 import { AppSettings, defaultSettings, loadSettings, saveSettings } from '@/lib/settings';
 import { buildDemoSystem, buildSample } from '@/lib/samples';
 import { ComponentDefinition, buildGenericComponent, getComponentDefinition } from '@/lib/component-catalog';
-import { findNearestBusIdWithin, inlineDropAnchor, resolveAttachmentBus } from '@/lib/component-utils';
+import { findNearestBusIdWithin, resolveAttachmentBus } from '@/lib/component-utils';
 import {
   deserializeProject,
   downloadFile,
@@ -446,7 +446,7 @@ export default function Home() {
   );
 
   const addCatalogComponent = useCallback(
-    (definitionId: string, position?: { x: number; y: number }, busOverride?: string) => {
+    (definitionId: string, position?: { x: number; y: number }, junction?: { busId: string; point: { x: number; y: number } }) => {
       const definition = getComponentDefinition(definitionId);
       if (!definition) {
         log(`Unknown component "${definitionId}".`);
@@ -476,7 +476,9 @@ export default function Home() {
       }
 
       if (definition.model === 'generator' || definition.model === 'load' || definition.model === 'shunt') {
-        const busId = resolveDeviceBus(position);
+        // A device dropped on a branch belongs to the junction the split created, not to
+        // whichever bus happened to be nearest in the pre-split system.
+        const busId = junction?.busId ?? resolveDeviceBus(position);
         if (!busId) {
           log(`Cannot add ${definition.label}: no bus available.`);
           return;
@@ -501,11 +503,13 @@ export default function Home() {
         system: project.system,
         position,
         selectedBusId: selectedBusId() ?? undefined,
-        junctionBusId: busOverride,
+        junctionBusId: junction?.busId,
         radius: ATTACH_RADIUS,
       });
 
-      let spot = position;
+      // Only a device anchored to the junction is drawn on it; a device that snapped to
+      // some other bus keeps the cursor position so the stub stays visible.
+      let spot = busId && busId === junction?.busId ? junction.point : position;
       if (!spot) {
         if (busId) {
           const bus = project.system.buses.find(item => item.id === busId);
@@ -548,8 +552,7 @@ export default function Home() {
       // Dropping onto a branch splits it at the drop point: a new bus lands there and
       // the branch becomes two halves through it. The dropped element then attaches
       // to that new bus, so a breaker or switch ends up inline with the line.
-      let junctionBusId: string | undefined;
-      let junctionSystem: PowerSystem | undefined;
+      let junction: { busId: string; point: { x: number; y: number } } | undefined;
       if (kind !== 'line' && kind !== 'transformer') {
         const under = findBranchAt(project.system, position, 0.4);
         if (under) {
@@ -557,15 +560,15 @@ export default function Home() {
           if (split) {
             project.commit(split.system, `Split ${under.kind} ${under.branch.id}`);
             log(`Split ${under.kind} ${under.branch.id} at the drop point.`);
-            junctionBusId = split.busId;
-            junctionSystem = split.system;
+            const bus = split.system.buses.find(item => item.id === split.busId);
+            if (bus) junction = { busId: split.busId, point: { x: bus.x, y: bus.y } };
             if (kind.startsWith('bus-')) return;
           }
         }
       }
 
       if (kind.startsWith('component:')) {
-        addCatalogComponent(kind.slice('component:'.length), inlineDropAnchor(junctionSystem ?? project.system, junctionBusId, position), junctionBusId);
+        addCatalogComponent(kind.slice('component:'.length), position, junction);
         return;
       }
       if (kind.startsWith('bus-')) {

@@ -49,27 +49,12 @@ export function resolveAttachmentBus(options: {
   radius: number;
 }): string | undefined {
   const { attach, system, position, selectedBusId, junctionBusId, radius } = options;
-  if (junctionBusId) return junctionBusId;
+  // A symbol that does not attach (a light, a free junction) must stay where it was
+  // dropped, even if the drop happened to split a branch.
   if (attach !== 'bus' && attach !== 'branch') return undefined;
+  if (junctionBusId) return junctionBusId;
   if (position) return findNearestBusIdWithin(system, position, radius);
   return selectedBusId;
-}
-
-/**
- * Where a device dropped on a branch is drawn.
- *
- * splitBranchAt() puts the junction on the wire (the projection of the drop point) while the
- * cursor is only snapped to the grid, so anchoring the device to the cursor leaves it drawn
- * beside the line with a stub. Follow the junction instead.
- */
-export function inlineDropAnchor(
-  system: PowerSystem,
-  busId: string | undefined,
-  fallback: { x: number; y: number }
-): { x: number; y: number } {
-  if (!busId) return fallback;
-  const bus = system.buses.find(item => item.id === busId);
-  return bus ? { x: bus.x, y: bus.y } : fallback;
 }
 
 export function findNearestBusIdWithin(
