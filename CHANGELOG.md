@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. This file is generated automatically by [semantic-release](https://github.com/semantic-release/semantic-release) from the commit history.
 
+## [1.13.5](https://github.com/ashcoft/psa-tool/compare/v1.13.4...v1.13.5) (2026-12-31)
+
+### Bug Fixes
+
+* **deps:** patch minimatch, glob and glob-match advisories ([#399](https://github.com/ashcoft/psa-tool/issues/399)) ([b00ceab](https://github.com/ashcoft/psa-tool/commit/b00ceab866ca7f9d94ba91c3502ef2286778ee63))
+
 ## [1.13.4](https://github.com/ashcoft/psa-tool/compare/v1.13.3...v1.13.4) (2026-12-23)
 
 ### Bug Fixes
